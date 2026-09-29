@@ -1,0 +1,3 @@
+fn main() {
+    let user = type{name: "james", age: 10}
+}
