@@ -6,7 +6,9 @@ from src.parsing import parse_file
 
 
 def is_numbered(filename: str) -> bool:
-    return True
+    if not (parts := filename.split("_")):
+        return False
+    return parts[0].isnumeric()
 
 
 def get_all_files(filter_non_number: bool = True) -> list[Path]:
@@ -14,20 +16,27 @@ def get_all_files(filter_non_number: bool = True) -> list[Path]:
     filenames: list[Path] = []
     for filename in os.listdir(path):
         subpath = path / Path(filename)
-        if filter_non_number and is_numbered(filename):
-            filenames.append(subpath)
-        else:
+        if filter_non_number and is_numbered(filename) or not filter_non_number:
             filenames.append(subpath)
     return filenames
 
 
 def parse_all_files():
     filenames = get_all_files()
-    for filename in filenames:
+    all_failed: list[tuple[int, Exception]] = []
+    for i, filename in enumerate(filenames):
         try:
-            parse_file(filename.as_uri())
+            parse_file(str(filename))
+            status_symbol = "✓"
         except Exception as e:
-            print(f"File: {filename} failed with `{e}`")
+            status_symbol = "x"
+            all_failed.append((i, e))
+        print(f"{status_symbol} {filename.stem}")
+    total = len(filenames)
+    passed = total - len(all_failed)
+    pass_fail_percent = int((passed / total) * 100)
+    print(f"Results: Passing {pass_fail_percent}% ({passed}/{total})")
+    # TODO print % pass/fail
 
 
 @entrypoint
