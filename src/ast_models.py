@@ -5,8 +5,8 @@ from pydantic.dataclasses import dataclass
 
 
 @dataclass
-class Start(ast_utils.Ast):
-    start: FunctionDefinition | Ok
+class Start(ast_utils.Ast, ast_utils.AsList):
+    start: list[FunctionDefinition | Ok]
 
 
 @dataclass
@@ -21,11 +21,14 @@ class FunctionArgs(ast_utils.Ast, ast_utils.AsList):  # AsList packs repeated ch
 
 @dataclass
 class ExpressionBody(ast_utils.Ast, ast_utils.AsList):
+    open = "{"
     exprs: list[str]
+    close = "}"
 
 
 @dataclass
 class FunctionDefinition(ast_utils.Ast):
+    fn = "fn"
     name: str  # CST child order: NAME, args, exprs
     args: FunctionArgs
     body: ExpressionBody

@@ -4,6 +4,10 @@ parse:
 grammar:
 	uv run src/grammar.py
 
+
+test:
+	uv run tests/parse_all_examples.py
+
 # catch-all: silently accept the extra argument "target" (file.x)
 %:
 	@:
