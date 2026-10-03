@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 
 from src.entrypoint import entrypoint
+from src.parse import parse_file
 
 
 def is_numbered(filename: str) -> bool:
@@ -20,12 +21,15 @@ def get_all_files(filter_non_number: bool = True) -> list[str]:
 
 
 def parse_all_files():
-    pass
+    filenames = get_all_files()
+    for filename in filenames:
+        try:
+            parse_file(filename)
+        except Exception as e:
+            print(f"File: {filename} failed with `{e}`")
 
 
 @entrypoint
 def main(*args: str) -> int:
-    print("this")
-    filenames = get_all_files()
-    print(f"{filenames=}")
+    parse_all_files()
     return 0
