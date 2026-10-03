@@ -1,15 +1,16 @@
-import sys
-from typing import Literal
-from pydantic import TypeAdapter
-from pydantic.dataclasses import dataclass
-from lark import Lark, ast_utils, Transformer
+from typing import cast
+
+from lark import Lark, ast_utils
+
+import ast_models
+from ast_models import Start
 
 grammar = r"""
-    ?start: function_definition | ok
+    start: function_definition | ok
 
-    function_definition: "fn" NAME "(" args ")" "{" exprs "}"
-    args: [NAME ("," NAME)*]
-    exprs: [NAME*]
+    function_definition: "fn" NAME "(" function_args ")" "{" expression_body "}"
+    function_args: [NAME ("," NAME)*]
+    expression_body: [NAME*]
     ok: "ok"
 
     NAME: /[a-zA-Z_][a-zA-Z_0-9]*/
@@ -20,43 +21,17 @@ grammar = r"""
 """
 
 
-@dataclass
-class Ok(ast_utils.Ast):
-    ok: Literal["ok"] = "ok"  # tag filled by default, not from the tree
-
-
-@dataclass
-class FunctionArgs(ast_utils.Ast, ast_utils.AsList):  # AsList packs repeated children
-    args: list[str]
-
-
-@dataclass
-class ExpressionBody(ast_utils.Ast, ast_utils.AsList):
-    exprs: list[str]
-
-
-@dataclass
-class FunctionDefinition(ast_utils.Ast):
-    name: str  # CST child order: NAME, args, exprs
-    args: FunctionArgs
-    body: ExpressionBody
-
-
-class ToAst(Transformer):
-    CNAME = str  # Token -> plain str
-
-
 parser = Lark(
     grammar,
     parser="lalr",
     maybe_placeholders=False,  # [] with no match -> no children, not None
-    transformer=ast_utils.create_transformer(sys.modules[__name__], ToAst()),
+    transformer=ast_utils.create_transformer(ast_models, ast_models.ToAst()),
 )
 
-result = parser.parse("fn main(a, b) { foo bar }")
-print(result)
-# FunctionDefinition(name='main', args=FunctionArgs(args=['a', 'b']), body=ExpressionBody(exprs=['foo', 'bar']))
 
-adapter = TypeAdapter(FunctionDefinition | Ok)
-print(adapter.dump_json(result, indent=2))  # JSON bytes
-print(adapter.validate_json(adapter.dump_json(result)))  # round-trip
+def parse(text: str) -> Start:
+    return cast(Start, parser.parse(text))
+
+
+result = parse("fn main(a, b) { foo bar }")
+print(f"{result=}")

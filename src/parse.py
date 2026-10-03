@@ -1,5 +1,5 @@
 from entrypoint import entrypoint
-from grammar import Start
+from ast_models import Start
 
 
 def parse_file(filename: str) -> Start:
