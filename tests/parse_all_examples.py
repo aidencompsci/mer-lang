@@ -2,21 +2,22 @@ import os
 from pathlib import Path
 
 from src.entrypoint import entrypoint
-from src.parse import parse_file
+from src.parsing import parse_file
 
 
 def is_numbered(filename: str) -> bool:
     return True
 
 
-def get_all_files(filter_non_number: bool = True) -> list[str]:
+def get_all_files(filter_non_number: bool = True) -> list[Path]:
     path = Path(__file__).parent / "examples"
-    filenames: list[str] = []
+    filenames: list[Path] = []
     for filename in os.listdir(path):
+        subpath = path / Path(filename)
         if filter_non_number and is_numbered(filename):
-            filenames.append(filename)
+            filenames.append(subpath)
         else:
-            filenames.append(filename)
+            filenames.append(subpath)
     return filenames
 
 
@@ -24,7 +25,7 @@ def parse_all_files():
     filenames = get_all_files()
     for filename in filenames:
         try:
-            parse_file(filename)
+            parse_file(filename.as_uri())
         except Exception as e:
             print(f"File: {filename} failed with `{e}`")
 

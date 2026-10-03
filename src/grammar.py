@@ -3,8 +3,8 @@ from typing import cast
 
 from lark import Lark, ast_utils
 
-import ast_models
-from ast_models import Start
+import src.ast_models as ast_models
+from src.ast_models import Start
 
 grammar = r"""
     start: [(function_definition | ok)*]

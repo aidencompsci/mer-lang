@@ -1,8 +1,8 @@
 parse:
-	uv run src/parse.py $(filter-out $@,$(MAKECMDGOALS))
+	PYTHONPATH=. uv run src/parse.py $(filter-out $@,$(MAKECMDGOALS))
 
 grammar:
-	uv run src/grammar.py
+	PYTHONPATH=. uv run src/grammar.py
 
 
 test:
