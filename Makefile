@@ -6,7 +6,7 @@ grammar:
 
 
 test:
-	uv run tests/parse_all_examples.py
+	PYTHONPATH=. uv run tests/parse_all_examples.py
 
 # catch-all: silently accept the extra argument "target" (file.x)
 %:

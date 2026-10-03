@@ -9,7 +9,7 @@ def is_numbered(filename: str) -> bool:
 
 
 def get_all_files(filter_non_number: bool = True) -> list[str]:
-    path = Path(__file__).joinpath("examples")
+    path = Path(__file__).parent / "examples"
     filenames: list[str] = []
     for filename in os.listdir(path):
         if filter_non_number and is_numbered(filename):
