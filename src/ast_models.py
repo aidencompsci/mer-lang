@@ -1,33 +1,38 @@
-from typing import Literal
-
-from lark import Transformer, ast_utils
+from lark import Transformer
+from lark.ast_utils import AsList as al
+from lark.ast_utils import Ast as at
 from pydantic.dataclasses import dataclass
 
 
 @dataclass
-class Start(ast_utils.Ast, ast_utils.AsList):
-    start: list[FunctionDefinition | Ok]
+class Start(at, al):
+    start: list[FunctionDefinition | TypeDefinition]
 
 
 @dataclass
-class Ok(ast_utils.Ast):
-    ok: Literal["ok"] = "ok"  # tag filled by default, not from the tree
+class TypeDefinition(at):
+    type = "type"
+    name: str
+    open = "{"
+    close = "}"
 
 
 @dataclass
-class FunctionArgs(ast_utils.Ast, ast_utils.AsList):  # AsList packs repeated children
+class FunctionArgs(at, al):  # AsList packs repeated children
+    open = "("
     args: list[str]
+    close = ")"
 
 
 @dataclass
-class ExpressionBody(ast_utils.Ast, ast_utils.AsList):
+class ExpressionBody(at, al):
     open = "{"
     exprs: list[str]
     close = "}"
 
 
 @dataclass
-class FunctionDefinition(ast_utils.Ast):
+class FunctionDefinition(at):
     fn = "fn"
     name: str  # CST child order: NAME, args, exprs
     args: FunctionArgs

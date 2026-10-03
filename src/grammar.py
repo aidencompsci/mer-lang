@@ -3,16 +3,16 @@ from typing import cast
 
 from lark import Lark, ast_utils
 
-import src.ast_models as ast_models
+from src import ast_models
 from src.ast_models import Start
 
 grammar = r"""
-    start: [(function_definition | ok)*]
+    start: [(function_definition | type_definition)*]
 
     function_definition: "fn" NAME "(" function_args ")" "{" expression_body "}"
     function_args: [NAME ("," NAME)*]
     expression_body: [NAME*]
-    ok: "ok"
+    type_definition: "type" NAME "{" "}"
 
 
     NAME: /[a-zA-Z_][a-zA-Z_0-9]*/
