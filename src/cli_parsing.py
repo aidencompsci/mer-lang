@@ -4,7 +4,6 @@ from src.parsing import parse_file
 
 @entrypoint
 def main(*args: str):
-    print(f"{args=}")
     if not args:
         raise Exception("Must include file")  # noqa: TRY002
     filename = args[0]
