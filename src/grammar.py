@@ -1,6 +1,8 @@
+from annotationlib import ForwardRef
 from dataclasses import dataclass, is_dataclass
+from sys import modules
 from types import GenericAlias
-from typing import Any, cast
+from typing import Any, Union, cast
 
 from lark import Lark, ast_utils
 
@@ -27,6 +29,13 @@ grammar = r"""
 """
 
 
+def _get_module(name: str):
+    src_module = __import__(name)
+    module_name = name.split(".")[-1]
+    module = getattr(src_module, module_name)
+    return module
+
+
 def _snake_from_char(index: int, char: str) -> str:
     if not char.isupper():
         return char
@@ -44,14 +53,19 @@ def _name_from_type(cls: type) -> str:
     return cls.__name__
 
 
+def _get_args_from_union(union: Union) -> list[type]:
+    return list(union.__args__)
+
+
 type dt = dict[str, str]  # noqa: PYI042
 
 
 def _for_list(defs: dt, inside: Any):
-    return f"[{inside}*]"
+    inside_string = _for_any(defs, inside)
+    return f"[{inside_string}*]"
 
 
-def _for_generic_alias(defs: dt, a: GenericAlias) -> str | None:
+def _for_generic_alias(defs: dt, a: GenericAlias) -> str:
     if a.__origin__ != list:
         raise Exception("can only handle list origin for now")  # noqa: TRY002
         return None
@@ -59,16 +73,37 @@ def _for_generic_alias(defs: dt, a: GenericAlias) -> str | None:
     return _for_list(defs, first_arg)
 
 
-def _for_any(defs: dt, a: Any) -> str | None:
+def _for_typing_union(defs: dt, uni: Union) -> str:
+    args = _get_args_from_union(uni)
+
+    # for arg in args:
+    #     print(f"arg: {arg} = {_for_any(defs, arg)}")
+
+    things = f"({'|'.join(_for_any(defs, arg) for arg in args)})"
+    return things
+    # return ""
+
+
+def _for_forward_ref(defs: dt, ref: ForwardRef) -> str:
+    ref_module_string = ref.__owner__.__module__
+    ref_module = _get_module(ref_module_string)
+    evaluated_ref = ref.evaluate(globals=ref.__globals__, locals=ref_module.__dict__)
+    return _for_any(defs, evaluated_ref)
+
+
+def _for_any(defs: dt, a: Any) -> str:
     if is_dataclass(a):
         return _for_class(defs, cast(type, a))
     elif isinstance(a, GenericAlias):
         return _for_generic_alias(defs, a)
-    elif isinstance(a, list):
-        return _for_list(defs, a)
+    elif isinstance(a, Union):
+        return _for_typing_union(defs, a)
+    elif isinstance(a, ForwardRef):
+        return _for_forward_ref(defs, a)
+    elif a == str:
+        return "NAME"
     else:
-        print("failed:", type(a), a)
-        return None
+        raise Exception(f"failed: {type(a)}, {a}")
 
 
 def _for_field(defs: dt, field: PyFieldDefinition) -> str:
@@ -77,22 +112,27 @@ def _for_field(defs: dt, field: PyFieldDefinition) -> str:
     # handle this with a specific type, not just str
     if field.type == str:
         return field.name.upper()
-    other = _for_any(defs, field.type) or "other"
+    other = _for_any(defs, field.type)
     return other
 
 
 def _for_class(defs: dt, cls: type):
+    # print(f"class for: {cls}")
     fields = get_class_fields(cls)
     name = _snake_case_from_camel(_name_from_type(cls))
-    print(name)
-    for i in fields:
-        thing = _for_field(defs, i)
-        print(i.name, thing)
+    # print(name)
+    field_strings = " ".join(_for_field(defs, i) for i in fields)
+    # thing = f"{name}: {field_strings}"
+    # print(thing)
+    defs[name] = field_strings
+    return name
 
 
 def _get_grammar():
     definitions = dict[str, str]()
-    _for_class(definitions, FunctionDefinition)
+    _for_class(definitions, Start)
+    for k, v in definitions.items():
+        print(f"{k}: {v}")
     # define start
     # define all others
     # add the whitespace/ignore stuff
