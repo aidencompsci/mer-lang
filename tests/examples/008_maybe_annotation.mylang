@@ -1,1 +1,1 @@
-fn other(a: B, c: D?, e: F?G) {}
+fn other(a: A, b: B?, c: T?E, d: T?E?, e: T?TE?EE) {}

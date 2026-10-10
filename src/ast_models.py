@@ -42,7 +42,7 @@ class TypeDefinition(at):
 
 @dataclass
 class TypeAnnotationError(at):
-    error: Ident
+    error: TypeAnnotation
 
 
 @dataclass
