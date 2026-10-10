@@ -49,7 +49,16 @@ def _get_args_from_union(union: Union) -> list[type]:
     return list(union.__args__)
 
 
-type dt = dict[str, str]  # noqa: PYI042
+@dataclass
+class dt:
+    names: dict[str, str]
+    types_done: dict[type, str]
+
+    def __getitem__(self, key: str, default: str | None = None) -> str | None:
+        return self.names.get(key, default)
+
+    def __setitem__(self, key: str, value: str):
+        self.names[key] = value
 
 
 def _for_list(defs: dt, inside: Any):
@@ -115,6 +124,15 @@ def _for_regex(defs: dt, r: Regex) -> str:
 
 
 def _for_any(defs: dt, a: Any) -> str:
+    if (done := defs.types_done.get(a, None)) is not None:
+        return done
+    else:
+        match = _for_any_inner(defs, a)
+        defs.types_done[a] = match
+        return match
+
+
+def _for_any_inner(defs: dt, a: Any) -> str:
     if isinstance(a, Regex):
         return _for_regex(defs, a)
     elif is_dataclass(a):
@@ -144,10 +162,11 @@ def _for_field(defs: dt, field: PyFieldDefinition) -> str:
 
 
 def _for_class(defs: dt, cls: type):
-    # print(f"class for: {cls}")
     fields = get_class_fields(cls)
     name = _snake_case_from_camel(_name_from_type(cls))
-    # print(name)
+    # reserve the rule name before expanding fields so recursive types
+    # (e.g. Expression -> Assignment -> Expression) resolve to it instead of recursing forever
+    defs.types_done[cls] = name
     field_strings = " ".join(_for_field(defs, i) for i in fields)
     # thing = f"{name}: {field_strings}"
     # print(thing)
@@ -156,14 +175,14 @@ def _for_class(defs: dt, cls: type):
 
 
 def _get_grammar():
-    definitions = dict[str, str]()
+    definitions = dt({}, {})
     _for_class(definitions, Start)
     # for k, v in definitions.items():
     #     print(f"{k}: {v}")
     # define start
     # define all others
     # add the whitespace/ignore stuff
-    def_strings = "\n".join(f"{k}: {v}" for k, v in definitions.items())
+    def_strings = "\n".join(f"{k}: {v}" for k, v in definitions.names.items())
     final_grammar = f"{def_strings}\n\n{constants}"
     return final_grammar
 

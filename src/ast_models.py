@@ -12,6 +12,19 @@ class Start(at, al):
 
 
 @dataclass
+class Expression(at):
+    expr: VarDeclaration | Ident | Int | Float
+
+
+@dataclass
+class VarDeclaration(at):
+    let = "let"
+    ident: Ident
+    eq = "="
+    expr: Expression
+
+
+@dataclass
 class TypeDefinition(at):
     type = "type"
     name: Ident
@@ -29,7 +42,7 @@ class FunctionArgs(at, al):  # AsList packs repeated children
 @dataclass
 class ExpressionBody(at, al):
     open = "{"
-    exprs: list[Ident | Int | Float]
+    exprs: list[Expression]
     close = "}"
 
 

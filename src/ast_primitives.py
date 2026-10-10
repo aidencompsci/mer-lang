@@ -14,34 +14,25 @@ class Regex(Protocol):
     def get_regex() -> str: ...
 
 
-@stddls
+@stddls(init=False, repr=False)
 class Ident(str, Regex):
     @staticmethod
     def get_regex() -> str:
         return r"/[a-zA-Z_][a-zA-Z_0-9]*/"
 
-    def __init__(self, *args, **kwargs) -> None:
-        super().__init__(*args, **kwargs)
 
-
-@stddls
+@stddls(init=False, repr=False)
 class Int(int, Regex):
     @staticmethod
     def get_regex() -> str:
         return r"/[0-9]+/"
 
-    def __init__(self, *args, **kwargs) -> None:
-        super().__init__(*args, **kwargs)
 
-
-@stddls
+@stddls(init=False, repr=False)
 class Float(float, Regex):
     @staticmethod
     def get_regex() -> str:
         return r"/[0-9]+.[0-9]+/"
-
-    def __init__(self, *args, **kwargs) -> None:
-        super().__init__(*args, **kwargs)
 
 
 @dataclass
