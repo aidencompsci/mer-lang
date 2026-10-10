@@ -3,6 +3,8 @@ from lark.ast_utils import AsList as al
 from lark.ast_utils import Ast as at
 from pydantic.dataclasses import dataclass
 
+from src.ast_primitives import Repeater
+
 
 @dataclass
 class Start(at, al):
@@ -18,14 +20,14 @@ class TypeDefinition(at):
 
 
 @dataclass
-class FunctionArgs(at, al):  # AsList packs repeated children
+class FunctionArgs(at):  # AsList packs repeated children
     open = "("
-    args: list[str]
+    args: Repeater[str, ","]
     close = ")"
 
 
 @dataclass
-class ExpressionBody(at, al):
+class ExpressionBody(at):
     open = "{"
     exprs: list[str]
     close = "}"

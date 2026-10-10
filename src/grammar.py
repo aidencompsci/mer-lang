@@ -1,19 +1,26 @@
 from annotationlib import ForwardRef
 from dataclasses import dataclass, is_dataclass
-from sys import modules
 from types import GenericAlias
-from typing import Any, Union, cast
+from typing import Any, TypeIs, Union, cast, get_args
 
 from lark import Lark, ast_utils
+from typing_extensions import _AnnotatedAlias
 
-from py_ast_reflection import PyFieldDefinition, get_class_fields, print_fields
 from src import ast_models
 from src.ast_models import (
-    FunctionDefinition,
     Start,
 )
+from src.ast_primitives import Repeater
+from src.py_ast_reflection import PyFieldDefinition, get_class_fields
 
-grammar = r"""
+constants = r"""
+    NAME: /[a-zA-Z_][a-zA-Z_0-9]*/
+    %import common.NAME
+    %import common.WS
+    %ignore WS
+"""
+
+grammar = rf"""
     start: [(function_definition | type_definition)*]
 
     function_definition: "fn" NAME "(" function_args ")" "{" expression_body "}"
@@ -22,10 +29,7 @@ grammar = r"""
     type_definition: "type" NAME "{" "}"
 
 
-    NAME: /[a-zA-Z_][a-zA-Z_0-9]*/
-    %import common.NAME
-    %import common.WS
-    %ignore WS
+{constants}
 """
 
 
@@ -91,6 +95,31 @@ def _for_forward_ref(defs: dt, ref: ForwardRef) -> str:
     return _for_any(defs, evaluated_ref)
 
 
+def _get_repeater_info[T](a: Repeater[type[T]]) -> tuple[type[T], str]:
+    args = get_args(a)
+    origin = get_args(args[0])[0]
+    separator = args[1]
+    return origin, separator
+
+
+def _isinstance_repeater[T, R](a: Any) -> TypeIs[Repeater[T]]:
+    if not isinstance(a, _AnnotatedAlias):
+        return False
+    args = get_args(a)
+    if len(args) != 2:
+        return False
+    if not (origin_args := get_args(args[0])) or not (origin := origin_args[0]):  # noqa: SIM103
+        return False
+
+    return True
+
+
+def _for_repeater[T](defs: dt, r: Repeater[type[T]]) -> str:
+    origin, separator = _get_repeater_info(r)
+    origin_string = _for_any(defs, origin)
+    return f'[{origin_string} ("{separator}" {origin_string})*]'
+
+
 def _for_any(defs: dt, a: Any) -> str:
     if is_dataclass(a):
         return _for_class(defs, cast(type, a))
@@ -100,6 +129,8 @@ def _for_any(defs: dt, a: Any) -> str:
         return _for_typing_union(defs, a)
     elif isinstance(a, ForwardRef):
         return _for_forward_ref(defs, a)
+    elif _isinstance_repeater(a):
+        return _for_repeater(defs, a)
     elif a == str:
         return "NAME"
     else:
@@ -131,11 +162,14 @@ def _for_class(defs: dt, cls: type):
 def _get_grammar():
     definitions = dict[str, str]()
     _for_class(definitions, Start)
-    for k, v in definitions.items():
-        print(f"{k}: {v}")
+    # for k, v in definitions.items():
+    #     print(f"{k}: {v}")
     # define start
     # define all others
     # add the whitespace/ignore stuff
+    def_strings = "\n".join(f"{k}: {v}" for k, v in definitions.items())
+    final_grammar = f"{def_strings}\n\n{constants}"
+    return final_grammar
 
 
 @dataclass
@@ -147,9 +181,10 @@ class Grammar:
 
 
 def get_grammer() -> Grammar:
-    _get_grammar()
+    this_grammar = _get_grammar()
     parser = Lark(
-        grammar,
+        # grammar,
+        this_grammar,
         parser="lalr",
         maybe_placeholders=False,  # [] with no match -> no children, not None
         transformer=ast_utils.create_transformer(ast_models, ast_models.ToAst()),
