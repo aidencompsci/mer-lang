@@ -24,6 +24,26 @@ class Ident(str, Regex):
         super().__init__(*args, **kwargs)
 
 
+@stddls
+class Int(int, Regex):
+    @staticmethod
+    def get_regex() -> str:
+        return r"/[0-9]+/"
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+
+
+@stddls
+class Float(float, Regex):
+    @staticmethod
+    def get_regex() -> str:
+        return r"/[0-9]+.[0-9]+/"
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+
+
 @dataclass
 class Repeater[T](at, al):
     values: list[T]

@@ -171,17 +171,18 @@ def _get_grammar():
 @dataclass
 class Grammar:
     _parser: Lark
+    _string: str
 
     def parse(self, text: str) -> Start:
         return cast(Start, self._parser.parse(text))
 
 
 def get_grammer() -> Grammar:
-    this_grammar = _get_grammar()
+    grammar_string = _get_grammar()
     parser = Lark(
-        this_grammar,
+        grammar_string,
         parser="lalr",
         maybe_placeholders=False,  # [] with no match -> no children, not None
         transformer=ast_utils.create_transformer(ast_models, ast_models.ToAst()),
     )
-    return Grammar(parser)
+    return Grammar(parser, grammar_string)

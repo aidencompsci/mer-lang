@@ -7,5 +7,7 @@ from src.grammar import get_grammer
 @entrypoint
 def main(*args: str) -> int:
     _grammar = get_grammer()
+    if "print" in args:
+        print(_grammar._string)
     print("✓ Grammar generated")
     return 0

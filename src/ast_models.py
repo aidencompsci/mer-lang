@@ -3,7 +3,7 @@ from lark.ast_utils import AsList as al
 from lark.ast_utils import Ast as at
 from pydantic.dataclasses import dataclass
 
-from src.ast_primitives import Ident, Repeater
+from src.ast_primitives import Float, Ident, Int, Repeater
 
 
 @dataclass
@@ -29,7 +29,7 @@ class FunctionArgs(at, al):  # AsList packs repeated children
 @dataclass
 class ExpressionBody(at, al):
     open = "{"
-    exprs: list[Ident]
+    exprs: list[Ident | Int | Float]
     close = "}"
 
 
@@ -42,4 +42,6 @@ class FunctionDefinition(at):
 
 
 class ToAst(Transformer):
-    IDENT = Ident  # Token -> plain str
+    IDENT = Ident
+    INT = Int
+    FLOAT = Float
