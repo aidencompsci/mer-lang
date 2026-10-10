@@ -1,0 +1,1 @@
+fn with_args(a: int, b: float) {}

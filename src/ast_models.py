@@ -41,9 +41,16 @@ class TypeDefinition(at):
 
 
 @dataclass
+class FunctionArg(at):
+    name: Ident
+    colon = ":"
+    type: Ident
+
+
+@dataclass
 class FunctionArgs(at, al):  # AsList packs repeated children
     open = "("
-    args: Repeater[Ident, ","]
+    args: Repeater[FunctionArg, ","]
     close = ")"
 
 
