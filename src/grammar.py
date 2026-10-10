@@ -1,6 +1,6 @@
 from annotationlib import ForwardRef
 from dataclasses import dataclass, is_dataclass
-from types import GenericAlias
+from types import GenericAlias, NoneType
 from typing import Any, TypeIs, Union, cast, get_args
 
 from lark import Lark, ast_utils
@@ -77,10 +77,10 @@ def _for_generic_alias(defs: dt, a: GenericAlias) -> str:
 def _for_typing_union(defs: dt, uni: Union) -> str:
     args = _get_args_from_union(uni)
 
-    # for arg in args:
-    #     print(f"arg: {arg} = {_for_any(defs, arg)}")
+    non_none_args = list(filter(lambda x: x != NoneType, args))
+    maybe_string = "?" if NoneType in args else ""
 
-    things = f"({'|'.join(_for_any(defs, arg) for arg in args)})"
+    things = f"({'|'.join(_for_any(defs, arg) for arg in non_none_args)}){maybe_string}"
     return things
     # return ""
 

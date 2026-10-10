@@ -41,10 +41,27 @@ class TypeDefinition(at):
 
 
 @dataclass
+class TypeAnnotationError(at):
+    error: Ident
+
+
+@dataclass
+class TypeAnnotationMaybe(at):
+    may = "?"
+    error: TypeAnnotationError | None = None
+
+
+@dataclass
+class TypeAnnotation(at):
+    type: Ident
+    maybe: TypeAnnotationMaybe | None = None
+
+
+@dataclass
 class FunctionArg(at):
     name: Ident
     colon = ":"
-    type: Ident
+    type: TypeAnnotation
 
 
 @dataclass
