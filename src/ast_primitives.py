@@ -1,10 +1,27 @@
+from dataclasses import dataclass as stddls
 from types import GenericAlias
-from typing import Annotated
+from typing import Annotated, Protocol, runtime_checkable
 
 from lark.ast_utils import AsList as al
 from lark.ast_utils import Ast as at
 from pydantic.dataclasses import dataclass
 from pydantic_core import core_schema
+
+
+@runtime_checkable
+class Regex(Protocol):
+    @staticmethod
+    def get_regex() -> str: ...
+
+
+@stddls
+class Ident(str, Regex):
+    @staticmethod
+    def get_regex() -> str:
+        return r"/[a-zA-Z_][a-zA-Z_0-9]*/"
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
 
 
 @dataclass
@@ -14,7 +31,9 @@ class Repeater[T](at, al):
     @classmethod
     def __get_pydantic_core_schema__(cls, source, handler):
         def coerce_list(value, next_validator):
-            return cls(values=value) if isinstance(value, list) else next_validator(value)
+            return (
+                cls(values=value) if isinstance(value, list) else next_validator(value)
+            )
 
         return core_schema.no_info_wrap_validator_function(coerce_list, handler(source))
 

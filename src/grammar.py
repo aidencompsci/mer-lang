@@ -10,7 +10,7 @@ from src import ast_models
 from src.ast_models import (
     Start,
 )
-from src.ast_primitives import Repeater
+from src.ast_primitives import Ident, Regex, Repeater
 from src.py_ast_reflection import PyFieldDefinition, get_class_fields
 
 constants = r"""
@@ -18,18 +18,6 @@ constants = r"""
     %import common.NAME
     %import common.WS
     %ignore WS
-"""
-
-grammar = rf"""
-    start: [(function_definition | type_definition)*]
-
-    function_definition: "fn" NAME "(" function_args ")" "{" expression_body "}"
-    function_args: [NAME ("," NAME)*]
-    expression_body: [NAME*]
-    type_definition: "type" NAME "{" "}"
-
-
-{constants}
 """
 
 
@@ -120,8 +108,16 @@ def _for_repeater[T](defs: dt, r: Repeater[type[T]]) -> str:
     return f'[{origin_string} ("{separator}" {origin_string})*]'
 
 
+def _for_regex(defs: dt, r: Regex) -> str:
+    name = r.__name__.upper()
+    defs[name] = r.get_regex()
+    return name
+
+
 def _for_any(defs: dt, a: Any) -> str:
-    if is_dataclass(a):
+    if isinstance(a, Regex):
+        return _for_regex(defs, a)
+    elif is_dataclass(a):
         return _for_class(defs, cast(type, a))
     elif isinstance(a, GenericAlias):
         return _for_generic_alias(defs, a)
@@ -131,8 +127,8 @@ def _for_any(defs: dt, a: Any) -> str:
         return _for_forward_ref(defs, a)
     elif _isinstance_repeater(a):
         return _for_repeater(defs, a)
-    elif a == str:
-        return "NAME"
+    elif a == Ident:
+        return "IDENT"
     else:
         raise Exception(f"failed: {type(a)}, {a}")
 
@@ -183,7 +179,6 @@ class Grammar:
 def get_grammer() -> Grammar:
     this_grammar = _get_grammar()
     parser = Lark(
-        # grammar,
         this_grammar,
         parser="lalr",
         maybe_placeholders=False,  # [] with no match -> no children, not None
