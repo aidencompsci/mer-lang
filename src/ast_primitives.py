@@ -4,11 +4,19 @@ from typing import Annotated
 from lark.ast_utils import AsList as al
 from lark.ast_utils import Ast as at
 from pydantic.dataclasses import dataclass
+from pydantic_core import core_schema
 
 
 @dataclass
 class Repeater[T](at, al):
     values: list[T]
+
+    @classmethod
+    def __get_pydantic_core_schema__(cls, source, handler):
+        def coerce_list(value, next_validator):
+            return cls(values=value) if isinstance(value, list) else next_validator(value)
+
+        return core_schema.no_info_wrap_validator_function(coerce_list, handler(source))
 
     @classmethod
     def __class_getitem__(cls, item):

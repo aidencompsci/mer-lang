@@ -20,14 +20,14 @@ class TypeDefinition(at):
 
 
 @dataclass
-class FunctionArgs(at):  # AsList packs repeated children
+class FunctionArgs(at, al):  # AsList packs repeated children
     open = "("
     args: Repeater[str, ","]
     close = ")"
 
 
 @dataclass
-class ExpressionBody(at):
+class ExpressionBody(at, al):
     open = "{"
     exprs: list[str]
     close = "}"
