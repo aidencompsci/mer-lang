@@ -3,7 +3,7 @@ from lark.ast_utils import AsList as al
 from lark.ast_utils import Ast as at
 from pydantic.dataclasses import dataclass
 
-from src.ast_primitives import Float, Ident, Int, Repeater
+from src.ast_primitives import Float, Ident, Int, Repeater, String
 
 
 @dataclass
@@ -13,7 +13,7 @@ class Start(at, al):
 
 @dataclass
 class Expression(at):
-    expr: VarDeclaration | Ident | Int | Float
+    expr: VarDeclaration | Ident | Int | Float | String
 
 
 @dataclass
@@ -22,6 +22,14 @@ class VarDeclaration(at):
     ident: Ident
     eq = "="
     expr: Expression
+
+
+# @dataclass
+# class VarAssignment(at):
+#     # Should be 'assignment expression' (handle dots/fcalls/etc)
+#     # ident: Ident
+#     eq = "="
+#     expr: Expression
 
 
 @dataclass
@@ -56,5 +64,6 @@ class FunctionDefinition(at):
 
 class ToAst(Transformer):
     IDENT = Ident
-    INT = Int
     FLOAT = Float
+    INT = Int
+    STRING = String

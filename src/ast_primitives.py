@@ -22,6 +22,13 @@ class Ident(str, Regex):
 
 
 @stddls(init=False, repr=False)
+class String(str, Regex):
+    @staticmethod
+    def get_regex() -> str:
+        return r"""/".*"/"""
+
+
+@stddls(init=False, repr=False)
 class Int(int, Regex):
     @staticmethod
     def get_regex() -> str:
