@@ -173,8 +173,27 @@ def _for_field(defs: dt, field: PyFieldDefinition) -> str:
     return other
 
 
+def _is_repeated_field(field: PyFieldDefinition) -> bool:
+    t = field.type
+    if isinstance(t, GenericAlias) and t.__origin__ is list:
+        return True
+    return _isinstance_repeater(t)
+
+
+def _validate_repeated_class(cls: type, fields: list[PyFieldDefinition]):
+    inherits_as_list = issubclass(cls, ast_utils.AsList)
+    fields_have_repeater = any(_is_repeated_field(field) for field in fields)
+    if fields_have_repeater and not inherits_as_list:
+        raise Exception(
+            f"{cls} does not inherit `AsList` but uses a repeater/list as a field"
+        )
+    if inherits_as_list and not fields_have_repeater:
+        raise Exception(f"{cls} inherits `AsList` but does not use a repeater/list")
+
+
 def _for_class(defs: dt, cls: type):
     fields = get_class_fields(cls)
+    _validate_repeated_class(cls, fields)
     name = _snake_case_from_camel(_name_from_type(cls))
     # reserve the rule name before expanding fields so recursive types
     # (e.g. Expression -> Assignment -> Expression) resolve to it instead of recursing forever
