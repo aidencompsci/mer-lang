@@ -13,7 +13,15 @@ class Start(at, al):
 
 @dataclass
 class Expression(at):
-    expr: VarDeclaration | Ident | Int | Float | String | Bool
+    expr: (
+        VarDeclaration
+        | Ident
+        | Int
+        | Float
+        | String
+        | Bool
+        | TypeInitializationExpression
+    )
 
 
 @dataclass
@@ -44,6 +52,26 @@ class TypeDefinition(at):
     type = "type"
     name: Ident
     body: TypeDefinitionBody
+
+
+@dataclass
+class TypeInitializationBodyProperty(at):
+    property: Ident
+    colon = ":"
+    expr: Expression
+
+
+@dataclass
+class TypeInitializationBody(at, al):
+    open = "{"
+    properties: Repeater[TypeInitializationBodyProperty, ","]
+    close = "}"
+
+
+@dataclass
+class TypeInitializationExpression(at):
+    name: Ident
+    body: TypeInitializationBody
 
 
 @dataclass
