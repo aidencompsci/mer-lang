@@ -21,7 +21,15 @@ class Expression(at):
         | String
         | Bool
         | TypeInitializationExpression
+        | ListLiteralExpression
     )
+
+
+@dataclass
+class ListLiteralExpression(at, al):
+    open = "["
+    elements: Repeater[Expression, ","]
+    close = "]"
 
 
 @dataclass

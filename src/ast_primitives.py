@@ -39,7 +39,7 @@ class Int(int, Regex):
 class Float(float, Regex):
     @staticmethod
     def get_regex() -> str:
-        return r"/[0-9]+.[0-9]+/"
+        return r"/[0-9]+\.[0-9]+/"
 
 
 @stddls(init=False, repr=False)
