@@ -125,9 +125,39 @@ class TypeAnnotationMaybe(at):
 
 
 @dataclass
-class TypeAnnotation(at):
+class ListTypeAnnotation(at):
+    open = "["
+    list_type: TypeAnnotation
+    close = "]"
+
+
+@dataclass
+class SetTypeAnnotation(at):
+    open = "{"
+    set_type: TypeAnnotation
+    close = "}"
+
+
+@dataclass
+class MapTypeAnnotation(at):
+    open = "{"
+    key_type: RawTypeAnnotation
+    colon = ":"
+    value_type: TypeAnnotation
+    close = "}"
+
+
+@dataclass
+class RawTypeAnnotation(at):
     type: Ident
     maybe: TypeAnnotationMaybe | None = None
+
+
+@dataclass
+class TypeAnnotation(at):
+    annot: (
+        RawTypeAnnotation | ListTypeAnnotation | SetTypeAnnotation | MapTypeAnnotation
+    )
 
 
 @dataclass
@@ -138,7 +168,7 @@ class FunctionArg(at):
 
 
 @dataclass
-class FunctionArgs(at, al):  # AsList packs repeated children
+class FunctionArgs(at, al):
     open = "("
     args: Repeater[FunctionArg, ","]
     close = ")"
@@ -152,14 +182,21 @@ class ExpressionBody(at, al):
 
 
 @dataclass
-class FunctionReturns(at, al):
+class FunctionReturnTypeAnnotations(at, al):
+    start = "["
     returns: Repeater[TypeAnnotation, ","]
+    stop = "]"
+
+
+@dataclass
+class FunctionReturns(at):
+    returns: FunctionReturnTypeAnnotations | None = None
 
 
 @dataclass
 class FunctionDefinition(at):
     fn = "fn"
-    name: Ident  # CST child order: NAME, args, exprs
+    name: Ident
     args: FunctionArgs
     returns: FunctionReturns
     body: ExpressionBody

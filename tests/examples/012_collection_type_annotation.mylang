@@ -1,0 +1,2 @@
+fn other(list: [int], set: {int}, map: {string:int}) {}
+fn other() [[int], {int}, {int:int}] {}
