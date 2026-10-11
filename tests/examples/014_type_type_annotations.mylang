@@ -1,0 +1,5 @@
+fn other(t: type{}) {}
+fn other(t: type{a: int}) {}
+fn other(t: type{a: int, b: string?}) {}
+fn other(t: type{fn greet(string)string}) {}
+fn other(t: type{a: int, fn greet(string)string}) {}

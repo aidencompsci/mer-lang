@@ -159,10 +159,40 @@ class FunctionTypeAnnotation(at):
     returns: FunctionReturns
 
 
-# type{ $prop:$type, ..., fn method(...)..., ... }
+@dataclass
+class TypeTypeAnnotationPropField(at):
+    field: Ident
+    colon = ":"
+    type: TypeAnnotation
+
+
+@dataclass
+class TypeTypeAnnotationPropFunc(at):
+    fn = "fn"
+    name: Ident
+    open = "("
+    types: FunctionTypeAnnotationArgs
+    close = ")"
+    returns: FunctionReturns
+
+
+@dataclass
+class TypeTypeAnnotationProp(at):
+    prop: TypeTypeAnnotationPropField | TypeTypeAnnotationPropFunc
+
+
 # @dataclass
-# class TypeTypeAnnotation(at):
-#     type
+# class TypeTypeAnnotationProps(at, al):
+#     props: Repeater[TypeTypeAnnotationProp, ","]
+
+
+# type{ $prop:$type, ..., fn method(...)..., ... }
+@dataclass
+class TypeTypeAnnotation(at, al):
+    type = "type"
+    open = "{"
+    props: Repeater[TypeTypeAnnotationProp, ","]
+    close = "}"
 
 
 @dataclass
@@ -186,6 +216,7 @@ class TypeAnnotation(at):
         | MapTypeAnnotation
         | TupleTypeAnnotation
         | FunctionTypeAnnotation
+        | TypeTypeAnnotation
     )
     maybe: TypeAnnotationMaybe | None = None
 
