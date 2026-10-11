@@ -1,5 +1,5 @@
 fn main() {}
-fn add(a: int, b: int) [int] {}
-fn mul(a: float, b: float?) [float?] {}
-fn div(a: float, b: float) [float?DivideByZero] {}
-fn idk(a: float, b: float) [float?DivideByZero, int, int?, float] {}
+fn add(a: int, b: int) int {}
+fn mul(a: float, b: float?) float? {}
+fn div(a: float, b: float) float?DivideByZero {}
+fn idk(a: float, b: float) float?DivideByZero, int, int?, float {}

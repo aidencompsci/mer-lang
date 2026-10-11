@@ -8,7 +8,6 @@ from src.ast_primitives import (
     Float,
     Ident,
     Int,
-    NonEmptyRepeater,
     Repeater,
     String,
 )
@@ -30,7 +29,6 @@ class Expression(at):
         | Bool
         | TypeInitializationExpression
         | ListLiteralExpression
-        | EmptyMapOrSetLiteralExpression
         | MapLiteralExpression
         | SetLiteralExpression
     )
@@ -38,28 +36,25 @@ class Expression(at):
 
 @dataclass
 class ListLiteralExpression(at, al):
+    start = "list"
     open = "["
     elements: Repeater[Expression, ","]
     close = "]"
 
 
 @dataclass
-class EmptyMapOrSetLiteralExpression(at):
-    open = "{"
-    close = "}"
-
-
-@dataclass
 class MapLiteralExpression(at, al):
+    start = "map"
     open = "{"
-    elements: NonEmptyRepeater[TypeInitializationBodyProperty, ","]
+    elements: Repeater[TypeInitializationBodyProperty, ","]
     close = "}"
 
 
 @dataclass
 class SetLiteralExpression(at, al):
+    start = "set"
     open = "{"
-    elements: NonEmptyRepeater[Expression, ","]
+    elements: Repeater[Expression, ","]
     close = "}"
 
 
@@ -126,6 +121,7 @@ class TypeAnnotationMaybe(at):
 
 @dataclass
 class ListTypeAnnotation(at):
+    start = "list"
     open = "["
     list_type: TypeAnnotation
     close = "]"
@@ -133,6 +129,7 @@ class ListTypeAnnotation(at):
 
 @dataclass
 class SetTypeAnnotation(at):
+    start = "set"
     open = "{"
     set_type: TypeAnnotation
     close = "}"
@@ -140,6 +137,7 @@ class SetTypeAnnotation(at):
 
 @dataclass
 class MapTypeAnnotation(at):
+    start = "map"
     open = "{"
     key_type: RawTypeAnnotation
     colon = ":"
@@ -182,15 +180,8 @@ class ExpressionBody(at, al):
 
 
 @dataclass
-class FunctionReturnTypeAnnotations(at, al):
-    start = "["
+class FunctionReturns(at, al):
     returns: Repeater[TypeAnnotation, ","]
-    stop = "]"
-
-
-@dataclass
-class FunctionReturns(at):
-    returns: FunctionReturnTypeAnnotations | None = None
 
 
 @dataclass

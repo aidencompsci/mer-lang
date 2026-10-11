@@ -6,12 +6,13 @@ fn main() {
     'string'
     true
     false
-    []
-    [1]
-    [1,2,"string", other, "five",5,1]
-    [[1,2], [3,4], "nested"]
-    {}
-    {a: 100, other: "string"}
-    {a: {b: "nested"}}
-    {"set", "set"}
+    list[]
+    list[1]
+    list[1,2,"string", other, "five",5,1]
+    list[list[1,2], list[3,4], "nested"]
+    set{}
+    map{}
+    map{a: 100, other: "string"}
+    map{a: map{b: "nested"}}
+    set{"set", "set"}
 }
