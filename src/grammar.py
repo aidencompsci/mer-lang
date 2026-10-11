@@ -114,7 +114,7 @@ def _isinstance_repeater[T, R](a: Any) -> TypeIs[Repeater[T]]:
 def _for_repeater[T](defs: dt, r: Repeater[type[T]]) -> str:
     origin, separator = _get_repeater_info(r)
     origin_string = _for_any(defs, origin)
-    return f'[{origin_string} ("{separator}" {origin_string})*]'
+    return f'[{origin_string} ("{separator}" {origin_string})* ("{separator}")?]'
 
 
 def _for_regex(defs: dt, r: Regex) -> str:
