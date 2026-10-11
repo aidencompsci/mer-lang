@@ -150,7 +150,6 @@ class MapTypeAnnotation(at):
 @dataclass
 class RawTypeAnnotation(at):
     type: Ident
-    maybe: TypeAnnotationMaybe | None = None
 
 
 @dataclass
@@ -158,6 +157,7 @@ class TypeAnnotation(at):
     annot: (
         RawTypeAnnotation | ListTypeAnnotation | SetTypeAnnotation | MapTypeAnnotation
     )
+    maybe: TypeAnnotationMaybe | None = None
 
 
 @dataclass
