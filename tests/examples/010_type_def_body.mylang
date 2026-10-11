@@ -1,0 +1,4 @@
+type User {
+    age: int,
+    name: string
+}

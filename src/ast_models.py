@@ -33,11 +33,17 @@ class VarDeclaration(at):
 
 
 @dataclass
+class TypeDefinitionBody(at, al):
+    open = "{"
+    properties: Repeater[FunctionArg, ","]
+    close = "}"
+
+
+@dataclass
 class TypeDefinition(at):
     type = "type"
     name: Ident
-    open = "{"
-    close = "}"
+    body: TypeDefinitionBody
 
 
 @dataclass
