@@ -145,17 +145,18 @@ class MapTypeAnnotation(at):
     close = "}"
 
 
-# @dataclass
-# class FunctionTypeAnnotationArgs(at):
-#     types: Repeater[TypeAnnotation, ","]
-#
-#
-# @dataclass
-# class FunctionTypeAnnotation(at):
-#     fn = "fn"
-#     open = "("
-#     types: FunctionTypeAnnotationArgs
-#     close = ")"
+@dataclass
+class FunctionTypeAnnotationArgs(at, al):
+    types: Repeater[TypeAnnotation, ","]
+
+
+@dataclass
+class FunctionTypeAnnotation(at):
+    fn = "fn"
+    open = "("
+    types: FunctionTypeAnnotationArgs
+    close = ")"
+    returns: FunctionReturns
 
 
 # type{ $prop:$type, ..., fn method(...)..., ... }
@@ -184,6 +185,7 @@ class TypeAnnotation(at):
         | SetTypeAnnotation
         | MapTypeAnnotation
         | TupleTypeAnnotation
+        | FunctionTypeAnnotation
     )
     maybe: TypeAnnotationMaybe | None = None
 

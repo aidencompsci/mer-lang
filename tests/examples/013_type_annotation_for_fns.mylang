@@ -1,0 +1,7 @@
+fn other() fn(int)int {}
+fn other() fn(int)(int,int) {}
+fn other() fn(int)fn(int) {}
+fn other() fn(int)fn(int)int {}
+fn other() (fn(int),fn(int),int) {}
+fn other() fn(int)(fn(int),int) {}
+fn other() fn(int)(fn(int)int) {}
