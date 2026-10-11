@@ -3,7 +3,15 @@ from lark.ast_utils import AsList as al
 from lark.ast_utils import Ast as at
 from pydantic.dataclasses import dataclass
 
-from src.ast_primitives import Bool, Float, Ident, Int, Repeater, String
+from src.ast_primitives import (
+    Bool,
+    Float,
+    Ident,
+    Int,
+    NonEmptyRepeater,
+    Repeater,
+    String,
+)
 
 
 @dataclass
@@ -22,7 +30,9 @@ class Expression(at):
         | Bool
         | TypeInitializationExpression
         | ListLiteralExpression
+        | EmptyMapOrSetLiteralExpression
         | MapLiteralExpression
+        | SetLiteralExpression
     )
 
 
@@ -34,9 +44,22 @@ class ListLiteralExpression(at, al):
 
 
 @dataclass
+class EmptyMapOrSetLiteralExpression(at):
+    open = "{"
+    close = "}"
+
+
+@dataclass
 class MapLiteralExpression(at, al):
     open = "{"
-    elements: Repeater[TypeInitializationBodyProperty, ","]
+    elements: NonEmptyRepeater[TypeInitializationBodyProperty, ","]
+    close = "}"
+
+
+@dataclass
+class SetLiteralExpression(at, al):
+    open = "{"
+    elements: NonEmptyRepeater[Expression, ","]
     close = "}"
 
 

@@ -10,7 +10,7 @@ from src import ast_models
 from src.ast_models import (
     Start,
 )
-from src.ast_primitives import Ident, Regex, Repeater
+from src.ast_primitives import Ident, NonEmptyRepeater, Regex, Repeater
 from src.py_ast_reflection import PyFieldDefinition, get_class_fields
 
 constants = r"""
@@ -92,14 +92,17 @@ def _for_forward_ref(defs: dt, ref: ForwardRef) -> str:
     return _for_any(defs, evaluated_ref)
 
 
-def _get_repeater_info[T](a: Repeater[type[T]]) -> tuple[type[T], str]:
+def _get_repeater_info[T](
+    a: Repeater[type[T]] | NonEmptyRepeater[type[T]],
+) -> tuple[Repeater | NonEmptyRepeater, type[T], str]:
     args = get_args(a)
     origin = get_args(args[0])[0]
     separator = args[1]
-    return origin, separator
+    repeater_type = args[0].__origin__
+    return repeater_type, origin, separator
 
 
-def _isinstance_repeater[T, R](a: Any) -> TypeIs[Repeater[T]]:
+def _isinstance_repeater[T, R](a: Any) -> TypeIs[Repeater[T] | NonEmptyRepeater[T]]:
     if not isinstance(a, _AnnotatedAlias):
         return False
     args = get_args(a)
@@ -107,14 +110,23 @@ def _isinstance_repeater[T, R](a: Any) -> TypeIs[Repeater[T]]:
         return False
     if not (origin_args := get_args(args[0])) or not (origin := origin_args[0]):  # noqa: SIM103
         return False
+    # TODO check origin against repeater and non empty repeater
 
     return True
 
 
-def _for_repeater[T](defs: dt, r: Repeater[type[T]]) -> str:
-    origin, separator = _get_repeater_info(r)
+def _for_repeater[T](defs: dt, r: Repeater[type[T]] | NonEmptyRepeater[type[T]]) -> str:
+    repeater_type, origin, separator = _get_repeater_info(r)
     origin_string = _for_any(defs, origin)
-    return f'[{origin_string} ("{separator}" {origin_string})* ("{separator}")?]'
+    inner_repeater = (
+        f'{origin_string} ("{separator}" {origin_string})* ("{separator}")?'
+    )
+    if repeater_type == Repeater:
+        return f"[{inner_repeater}]"
+    elif repeater_type == NonEmptyRepeater:
+        return inner_repeater
+
+    raise Exception("Only two types of repeaters valid")
 
 
 def _for_regex(defs: dt, r: Regex) -> str:

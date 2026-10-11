@@ -13,4 +13,5 @@ fn main() {
     {}
     {a: 100, other: "string"}
     {a: {b: "nested"}}
+    {"set", "set"}
 }
