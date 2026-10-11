@@ -79,10 +79,16 @@ class ExpressionBody(at, al):
 
 
 @dataclass
+class FunctionReturns(at, al):
+    returns: Repeater[TypeAnnotation, ","]
+
+
+@dataclass
 class FunctionDefinition(at):
     fn = "fn"
     name: Ident  # CST child order: NAME, args, exprs
     args: FunctionArgs
+    returns: FunctionReturns
     body: ExpressionBody
 
 
