@@ -22,6 +22,7 @@ class Expression(at):
         | Bool
         | TypeInitializationExpression
         | ListLiteralExpression
+        | MapLiteralExpression
     )
 
 
@@ -30,6 +31,13 @@ class ListLiteralExpression(at, al):
     open = "["
     elements: Repeater[Expression, ","]
     close = "]"
+
+
+@dataclass
+class MapLiteralExpression(at, al):
+    open = "{"
+    elements: Repeater[TypeInitializationBodyProperty, ","]
+    close = "}"
 
 
 @dataclass
