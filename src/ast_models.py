@@ -145,15 +145,45 @@ class MapTypeAnnotation(at):
     close = "}"
 
 
+# @dataclass
+# class FunctionTypeAnnotationArgs(at):
+#     types: Repeater[TypeAnnotation, ","]
+#
+#
+# @dataclass
+# class FunctionTypeAnnotation(at):
+#     fn = "fn"
+#     open = "("
+#     types: FunctionTypeAnnotationArgs
+#     close = ")"
+
+
+# type{ $prop:$type, ..., fn method(...)..., ... }
+# @dataclass
+# class TypeTypeAnnotation(at):
+#     type
+
+
 @dataclass
 class RawTypeAnnotation(at):
     type: Ident
 
 
 @dataclass
+class TupleTypeAnnotation(at, al):
+    open = "("
+    types: Repeater[TypeAnnotation, ","]
+    close = ")"
+
+
+@dataclass
 class TypeAnnotation(at):
     annot: (
-        RawTypeAnnotation | ListTypeAnnotation | SetTypeAnnotation | MapTypeAnnotation
+        RawTypeAnnotation
+        | ListTypeAnnotation
+        | SetTypeAnnotation
+        | MapTypeAnnotation
+        | TupleTypeAnnotation
     )
     maybe: TypeAnnotationMaybe | None = None
 
@@ -179,9 +209,14 @@ class ExpressionBody(at, al):
     close = "}"
 
 
+# @dataclass
+# class FunctionReturns(at, al):
+#     returns: Repeater[TypeAnnotation, ","]
+
+
 @dataclass
-class FunctionReturns(at, al):
-    returns: Repeater[TypeAnnotation, ","]
+class FunctionReturns(at):
+    type: TypeAnnotation | None = None
 
 
 @dataclass
