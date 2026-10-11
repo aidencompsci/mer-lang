@@ -3,4 +3,6 @@ fn main() {
     1111.00001
     ident
     "string"
+    true
+    false
 }

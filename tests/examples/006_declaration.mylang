@@ -3,4 +3,6 @@ fn main() {
     let b = 100
     let c = a
     let d = "string"
+    let did_that_happen = false
+    let did_that_happen = true
 }

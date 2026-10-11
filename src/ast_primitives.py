@@ -18,7 +18,7 @@ class Regex(Protocol):
 class Ident(str, Regex):
     @staticmethod
     def get_regex() -> str:
-        return r"/[a-zA-Z_][a-zA-Z_0-9]*/"
+        return r"/(?!(?:true|false)\b)[a-zA-Z_][a-zA-Z_0-9]*/"
 
 
 @stddls(init=False, repr=False)
@@ -40,6 +40,21 @@ class Float(float, Regex):
     @staticmethod
     def get_regex() -> str:
         return r"/[0-9]+.[0-9]+/"
+
+
+@stddls(init=False, repr=False)
+class Bool(Regex):
+    value: bool
+
+    def __init__(self, value: bool | str):
+        self.value = value if isinstance(value, bool) else str(value) == "true"
+
+    @staticmethod
+    def get_regex() -> str:
+        return r"/true|false/"
+
+    def __repr__(self) -> str:
+        return repr(self.value)
 
 
 @dataclass
