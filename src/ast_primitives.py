@@ -25,7 +25,7 @@ class Ident(str, Regex):
 class String(str, Regex):
     @staticmethod
     def get_regex() -> str:
-        return r"""/".*"/"""
+        return r'''/"[^"]*"|'[^']*'/'''
 
 
 @stddls(init=False, repr=False)
