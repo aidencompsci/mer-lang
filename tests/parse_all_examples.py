@@ -18,7 +18,7 @@ def get_all_files(filter_non_number: bool = True) -> list[Path]:
         subpath = path / Path(filename)
         if filter_non_number and is_numbered(filename) or not filter_non_number:
             filenames.append(subpath)
-    return filenames
+    return sorted(filenames)
 
 
 def parse_all_files():
