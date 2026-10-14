@@ -310,11 +310,6 @@ class ExpressionBody(at, al):
     close = "}"
 
 
-# @dataclass
-# class FunctionReturns(at, al):
-#     returns: Repeater[TypeAnnotation, ","]
-
-
 @dataclass
 class FunctionReturns(at):
     type: TypeAnnotation | None = None
