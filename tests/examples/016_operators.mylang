@@ -15,4 +15,8 @@ fn main() {
     a and b
     a or b
     not a
+    a + 1
+    1 + a
+    {1} + {1}
+    set{} + set{}
 }

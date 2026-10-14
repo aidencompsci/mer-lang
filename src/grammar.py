@@ -1,9 +1,10 @@
 from annotationlib import ForwardRef
 from dataclasses import dataclass, is_dataclass
+from functools import cache
 from types import GenericAlias, NoneType
 from typing import Any, Literal, TypeIs, Union, cast, get_args, get_origin
 
-from lark import Lark, ast_utils
+from lark import Lark, Transformer, ast_utils
 from typing_extensions import _AnnotatedAlias
 
 from src import ast_models
@@ -14,10 +15,11 @@ from src.ast_primitives import Ident, NonEmptyRepeater, OneOrMoreOf, Regex, Repe
 from src.py_ast_reflection import PyFieldDefinition, get_class_fields
 
 constants = r"""
+    NL: /(\r?\n)+/
     NAME: /[a-zA-Z_][a-zA-Z_0-9]*/
     %import common.NAME
-    %import common.WS
-    %ignore WS
+    %import common.WS_INLINE
+    %ignore WS_INLINE
 """
 
 
@@ -63,7 +65,12 @@ class dt:
 
 def _for_list(defs: dt, inside: Any):
     inside_string = _for_any(defs, inside)
-    return f"[{inside_string}*]"
+    # list[X] fields are statement sequences: items are separated by newlines,
+    # with newlines tolerated around the enclosing braces, so that `a` on one
+    # line can never merge with a `{` on the next as `a { ... }`
+    # (the trailing NL? sits inside the []: flanking optionals expand to two
+    # identical empty cases and lark fails with "Rules defined twice")
+    return f"NL? [{inside_string} (NL {inside_string})* NL?]"
 
 
 def _for_generic_alias(defs: dt, a: GenericAlias) -> str:
@@ -120,13 +127,18 @@ def _isinstance_repeater[T, R](a: Any) -> TypeIs[Repeater[T] | NonEmptyRepeater[
 def _for_repeater[T](defs: dt, r: Repeater[type[T]] | NonEmptyRepeater[type[T]]) -> str:
     repeater_type, origin, separator = _get_repeater_info(r)
     origin_string = _for_any(defs, origin)
-    inner_repeater = (
-        f'{origin_string} ("{separator}" {origin_string})* ("{separator}")?'
+    # newlines are allowed around the separator (and around the whole list) so
+    # comma-separated lists can still be written across multiple lines
+    one_or_more = (
+        f'{origin_string} (NL? "{separator}" NL? {origin_string})*'
+        f' (NL? "{separator}")?'
     )
     if repeater_type == Repeater:
-        return f"[{inner_repeater}]"
+        # trailing NL? inside the [] (see _for_list): flanking optionals
+        # expand to two identical empty cases and lark rejects the duplicates
+        return f"NL? [{one_or_more} NL?]"
     elif repeater_type == NonEmptyRepeater:
-        return inner_repeater
+        return f"NL? {one_or_more} NL?"
 
     raise Exception("Only two types of repeaters valid")
 
@@ -234,18 +246,23 @@ def _get_grammar():
 @dataclass
 class Grammar:
     _parser: Lark
+    _transformer: Transformer
     _string: str
 
     def parse(self, text: str) -> Start:
-        return cast(Start, self._parser.parse(text))
+        # transform after parsing, not inside Lark: only Transformer.transform()
+        # filters out tokens whose callback returns Discard (e.g. NL)
+        tree = self._parser.parse(text)
+        return cast(Start, self._transformer.transform(tree))
 
 
+@cache
 def get_grammer() -> Grammar:
     grammar_string = _get_grammar()
     parser = Lark(
         grammar_string,
         parser="lalr",
         maybe_placeholders=False,  # [] with no match -> no children, not None
-        transformer=ast_utils.create_transformer(ast_models, ast_models.ToAst()),
     )
-    return Grammar(parser, grammar_string)
+    transformer = ast_utils.create_transformer(ast_models, ast_models.ToAst())
+    return Grammar(parser, transformer, grammar_string)

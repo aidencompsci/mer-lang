@@ -11,4 +11,5 @@ fn main() {
     fcall().a.b().cd
     true.a.b().cd
     {a+b}.a.b().cd
+    {a+1}.a.b().cd
 }

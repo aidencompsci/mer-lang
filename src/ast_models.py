@@ -1,4 +1,4 @@
-from lark import Transformer
+from lark import Discard, Transformer
 from lark.ast_utils import AsList as al
 from lark.ast_utils import Ast as at
 from pydantic.dataclasses import dataclass
@@ -328,22 +328,22 @@ class FunctionDefinition(at):
 class InfixOperatorExpression(at):
     # should have an 'ident expression'
     # same for variable assignment, a.b.c() + 10 + a, but disallow arbitrary expressions? or do I allow?
-    left_hand: Ident
+    left_hand: Expression
     operator: Literals["+,-,*,/,//,%,%%,==,!=,<,<=,>,>=", ","]
-    right_hand: Ident
+    right_hand: Expression
 
 
 @dataclass
 class InfixLogicalOperator(at):
-    left_hand: Ident
+    left_hand: Expression
     operator: Literals["and,or", ","]
-    right_hand: Ident
+    right_hand: Expression
 
 
 @dataclass
 class PrefixLogicalOperator(at):
     prefix: Literals["not", ","]
-    expr: Ident
+    expr: Expression
 
 
 # Assignment Operators: = += -= and= or= etc
@@ -355,3 +355,8 @@ class ToAst(Transformer):
     INT = Int
     STRING = String
     BOOL = Bool
+
+    def NL(self, _):
+        # newlines are only significant to the parser (they separate statements);
+        # they carry no meaning in the AST
+        return Discard
