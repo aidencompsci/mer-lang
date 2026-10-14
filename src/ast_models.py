@@ -36,7 +36,38 @@ class Expression(at):
         | InfixOperatorExpression
         | InfixLogicalOperator
         | PrefixLogicalOperator
+        | FunctionCallExpression
     )
+
+
+# @dataclass
+# class DotChainExpression(at):
+#     pass
+
+
+@dataclass
+class FunctionCallNamedArg(at):
+    arg_name: Ident
+    colon = ":"
+    expr: Expression
+
+
+@dataclass
+class FunctionCallArg(at):
+    arg: FunctionCallNamedArg | Expression
+
+
+@dataclass
+class FunctionCallArgs(at, al):
+    args: Repeater[FunctionCallArg, ","]
+
+
+@dataclass
+class FunctionCallExpression(at):
+    name: Ident
+    open = "("
+    args: FunctionCallArgs
+    close = ")"
 
 
 @dataclass

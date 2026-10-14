@@ -1,0 +1,22 @@
+fn other() {}
+fn main() {
+    other()
+    other(1)
+    other(
+        1,
+        2.0,
+        "string",
+        true,
+        list[],
+        set{},
+        map{},
+        User{name:"user", id:1},
+        let user = User{},
+        other(1),
+        a + b,
+        { a + b },
+        not a,
+        a and b,
+        named: map{a: b},
+    )
+}
