@@ -24,6 +24,7 @@ class Start(at, al):
 class Expression(at):
     expr: (
         VarDeclaration
+        | VarAssignment
         | Ident
         | Int
         | Float
@@ -61,20 +62,32 @@ class WrappedExpression(at):
 
 
 @dataclass
-class DotChainExpressions(at):
-    dot = "."
-    expr: Ident | FunctionCallExpression
-
-
-@dataclass
-class DotChainRepeater(at, al):
-    chains: OneOrMoreOf[DotChainExpressions]
-
-
-@dataclass
 class DotChainExpression(at):
     start: WrappedExpression
-    chains: DotChainRepeater
+    chain: DotChain
+
+
+@dataclass
+class DotChain(at):
+    dot = "."
+    item: DotChainItem
+
+
+@dataclass
+class DotChainItem(at):
+    item: Ident | FunctionCallExpression | DotChainIdentContinuation | DotChainCallContinuation
+
+
+@dataclass
+class DotChainIdentContinuation(at):
+    ident: Ident
+    chain: DotChain
+
+
+@dataclass
+class DotChainCallContinuation(at):
+    call: FunctionCallExpression
+    chain: DotChain
 
 
 @dataclass
@@ -134,12 +147,46 @@ class VarDeclaration(at):
     expr: Expression
 
 
-# @dataclass
-# class VarAssignment(at):
-#     # Should be 'assignment expression' (handle dots/fcalls/etc)
-#     # ident: Ident
-#     eq = "="
-#     expr: Expression
+@dataclass
+class AssignableExpression(at):
+    expr: Ident | AssignableDotted
+
+
+@dataclass
+class AssignableDotted(at):
+    start: WrappedExpression
+    chain: AssignableChain
+
+
+@dataclass
+class AssignableChain(at):
+    dot = "."
+    item: AssignableChainItem
+
+
+@dataclass
+class AssignableChainItem(at):
+    item: Ident | AssignableIdentContinuation | AssignableCallContinuation
+
+
+@dataclass
+class AssignableIdentContinuation(at):
+    ident: Ident
+    chain: AssignableChain
+
+
+@dataclass
+class AssignableCallContinuation(at):
+    call: FunctionCallExpression
+    chain: AssignableChain
+
+
+@dataclass
+class VarAssignment(at):
+    # Should be 'assignment expression' (handle dots/fcalls/etc)
+    assign_to: AssignableExpression
+    eq = "="
+    expr: Expression
 
 
 @dataclass
