@@ -5,4 +5,10 @@ fn main() {
     let d = "string"
     let did_that_happen = false
     let did_that_happen = true
+    let var = set{}
+    let var = map{}
+    let var = list[]
+    let var = {
+        a
+    }
 }
