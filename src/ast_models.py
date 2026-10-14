@@ -57,7 +57,6 @@ class WrappedExpression(at):
         | ExpressionBody
         | FunctionCallExpression
         | DotChainExpression
-        # add 'paren wrapped expression, `({expr})`'
     )
 
 
