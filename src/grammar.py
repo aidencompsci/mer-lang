@@ -10,7 +10,7 @@ from src import ast_models
 from src.ast_models import (
     Start,
 )
-from src.ast_primitives import Ident, NonEmptyRepeater, Regex, Repeater
+from src.ast_primitives import Ident, NonEmptyRepeater, OneOrMoreOf, Regex, Repeater
 from src.py_ast_reflection import PyFieldDefinition, get_class_fields
 
 constants = r"""
@@ -67,6 +67,8 @@ def _for_list(defs: dt, inside: Any):
 
 
 def _for_generic_alias(defs: dt, a: GenericAlias) -> str:
+    if a.__origin__ == OneOrMoreOf:
+        return f"{_for_any(defs, a.__args__[0])}+"
     if a.__origin__ != list:
         raise Exception("can only handle list origin for now")  # noqa: TRY002
         return None
@@ -186,7 +188,7 @@ def _for_field(defs: dt, field: PyFieldDefinition) -> str:
 
 def _is_repeated_field(field: PyFieldDefinition) -> bool:
     t = field.type
-    if isinstance(t, GenericAlias) and t.__origin__ is list:
+    if isinstance(t, GenericAlias) and t.__origin__ in (list, OneOrMoreOf):
         return True
     return _isinstance_repeater(t)
 

@@ -85,6 +85,31 @@ class Repeater[T](at, al):
 
 
 @dataclass
+class OneOrMoreOf[T](at, al):
+    values: list[T]
+
+    @classmethod
+    def __get_pydantic_core_schema__(cls, source, handler):
+        def coerce_list(value, next_validator):
+            return (
+                cls(values=value) if isinstance(value, list) else next_validator(value)
+            )
+
+        return core_schema.no_info_wrap_validator_function(coerce_list, handler(source))
+
+    @classmethod
+    def __class_getitem__(cls, item):
+        if not isinstance(item, tuple):
+            item = (item,)
+        T, *meta = item
+        base = GenericAlias(cls, T)
+        return Annotated[base, *meta] if meta else base
+
+    def __iter__(self):
+        return iter(self.values)
+
+
+@dataclass
 class NonEmptyRepeater[T](at, al):
     values: list[T]
 

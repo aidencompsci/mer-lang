@@ -9,6 +9,7 @@ from src.ast_primitives import (
     Ident,
     Int,
     Literals,
+    OneOrMoreOf,
     Repeater,
     String,
 )
@@ -37,12 +38,44 @@ class Expression(at):
         | InfixLogicalOperator
         | PrefixLogicalOperator
         | FunctionCallExpression
+        | DotChainExpression
     )
 
 
-# @dataclass
-# class DotChainExpression(at):
-#     pass
+@dataclass
+class WrappedExpression(at):
+    expr: (
+        Ident
+        | Int
+        | Float
+        | String
+        | Bool
+        | TypeInitializationExpression
+        | ListLiteralExpression
+        | MapLiteralExpression
+        | SetLiteralExpression
+        | ExpressionBody
+        | FunctionCallExpression
+        | DotChainExpression
+        # add 'paren wrapped expression, `({expr})`'
+    )
+
+
+@dataclass
+class DotChainExpressions(at):
+    dot = "."
+    expr: Ident | FunctionCallExpression
+
+
+@dataclass
+class DotChainRepeater(at, al):
+    chains: OneOrMoreOf[DotChainExpressions]
+
+
+@dataclass
+class DotChainExpression(at):
+    start: WrappedExpression
+    chains: DotChainRepeater
 
 
 @dataclass

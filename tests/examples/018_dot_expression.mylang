@@ -1,0 +1,14 @@
+fn main() {
+    a.b().c
+    1.a.b().c
+    1.0.a.b().c
+    "string".a.b().c
+    'string'.a.b().c
+    User{}.a.b().c
+    list[].a.b().c
+    set{}.a.b().c
+    map{}.a.b().c
+    fcall().a.b().c
+    true.a.b().c
+    {a+b}.a.b().c
+}
