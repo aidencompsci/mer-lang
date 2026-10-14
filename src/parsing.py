@@ -3,7 +3,12 @@ from src.grammar import get_grammer
 
 
 def parse_string(string: str) -> Start:
-    grammar = get_grammer()
+    try:
+        grammar = get_grammer()
+    except Exception as e:
+        print("Grammar failed to generate, exiting now")
+        print(e)
+        raise SystemExit(0)
     # "fn main(a, b) { foo bar }"
 
     result = grammar.parse(string)

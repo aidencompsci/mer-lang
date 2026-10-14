@@ -34,7 +34,7 @@ class Expression(at):
         | ListLiteralExpression
         | MapLiteralExpression
         | SetLiteralExpression
-        | ExpressionBody
+        | ExpressionBodyBlock
         | InfixOperatorExpression
         | InfixLogicalOperator
         | PrefixLogicalOperator
@@ -55,7 +55,7 @@ class WrappedExpression(at):
         | ListLiteralExpression
         | MapLiteralExpression
         | SetLiteralExpression
-        | ExpressionBody
+        | ExpressionBodyBlock
         | FunctionCallExpression
         | DotChainExpression
     )
@@ -372,10 +372,21 @@ class FunctionArgs(at, al):
 
 
 @dataclass
-class ExpressionBody(at, al):
+class ExpressionBodyBlock(at, al):
     open = "{"
     exprs: list[Expression]
     close = "}"
+
+
+@dataclass
+class ExpressionBodySingle(at):
+    colon = ":"
+    exprs: Expression
+
+
+@dataclass
+class ExpressionBodyEither(at):
+    body: ExpressionBodySingle | ExpressionBodyBlock
 
 
 @dataclass
@@ -389,7 +400,7 @@ class FunctionDefinition(at):
     name: Ident
     args: FunctionArgs
     returns: FunctionReturns
-    body: ExpressionBody
+    body: ExpressionBodyEither
 
 
 @dataclass

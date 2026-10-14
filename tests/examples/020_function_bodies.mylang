@@ -1,0 +1,16 @@
+fn other() { 1+1 }
+fn other(): 1+1
+fn other(): {1+1}
+fn other(): set{1+1}
+fn other(): map{a:1}
+fn other(): let a = 1
+fn other(): list[]
+fn other(): a // b
+fn other(): a.b += 5
+fn other(): a.f().b += 5
+fn other(): a.f().b
+fn other(): a.f()
+fn other(): false
+fn other(): 100
+fn other(): 100.01
+fn other(): "strING"

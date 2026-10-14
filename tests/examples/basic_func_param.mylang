@@ -1,1 +1,0 @@
-fn other(name: string, age: uint) {}
