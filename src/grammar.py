@@ -163,13 +163,18 @@ def _for_any_inner(defs: dt, a: Any) -> str:
         raise Exception(f"failed: {type(a)}, {a}")
 
 
+literals = 0
+
+
 def _for_field(defs: dt, field: PyFieldDefinition) -> str:
+    global literals
     if field.is_static and isinstance(field.default_value, str):
         return f'"{field.default_value}"'
     elif get_origin(field.type) is Literal:
+        literals += 1
         # e.g. operator: Separator["+,-,/,*", ","] -> OPERATOR: "+" | "-" | "/" | "*"
         # (a named terminal, so the token survives into the dataclass, unlike inline literals)
-        name = field.name.upper()
+        name = f"{field.name.upper()}{literals}"
         choices = " | ".join(f'"{c}"' for c in get_args(field.type))
         defs[name] = choices
         return name

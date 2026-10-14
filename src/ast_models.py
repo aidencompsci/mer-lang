@@ -34,6 +34,8 @@ class Expression(at):
         | SetLiteralExpression
         | ExpressionBody
         | InfixOperatorExpression
+        | InfixLogicalOperator
+        # | PrefixLogicalOperator
     )
 
 
@@ -273,8 +275,19 @@ class InfixOperatorExpression(at):
     right_hand: Ident
 
 
-# Logical Infix Operators: and | or
-# Logical Prefix Operator(s): not
+@dataclass
+class InfixLogicalOperator(at):
+    left_hand: Ident
+    operator: Literals["and,or", ","]
+    right_hand: Ident
+
+
+@dataclass
+class PrefixLogicalOperator(at):
+    prefix: Literals["not", ","]
+    expr: Ident
+
+
 # Assignment Operators: = += -= and= or= etc
 
 

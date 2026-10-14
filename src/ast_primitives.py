@@ -18,7 +18,7 @@ class Regex(Protocol):
 class Ident(str, Regex):
     @staticmethod
     def get_regex() -> str:
-        return r"/(?!(?:true|false|list|set|map)\b)[a-zA-Z_][a-zA-Z_0-9]*/"
+        return r"/(?!(?:and|or|let|true|false|list|set|map)\b)[a-zA-Z_][a-zA-Z_0-9]*/"
 
 
 @stddls(init=False, repr=False)
