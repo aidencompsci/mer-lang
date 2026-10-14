@@ -14,4 +14,5 @@ fn main() {
     a >= b
     a and b
     a or b
+    not a
 }

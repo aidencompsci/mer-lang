@@ -35,7 +35,7 @@ class Expression(at):
         | ExpressionBody
         | InfixOperatorExpression
         | InfixLogicalOperator
-        # | PrefixLogicalOperator
+        | PrefixLogicalOperator
     )
 
 
