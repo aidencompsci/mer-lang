@@ -1,6 +1,6 @@
 from dataclasses import dataclass as stddls
 from types import GenericAlias
-from typing import Annotated, Protocol, runtime_checkable
+from typing import Annotated, Literal, Protocol, runtime_checkable
 
 from lark.ast_utils import AsList as al
 from lark.ast_utils import Ast as at
@@ -105,3 +105,22 @@ class NonEmptyRepeater[T](at, al):
 
     def __iter__(self):
         return iter(self.values)
+
+
+class Literals:
+    """Alias for a set of literal symbols: Separator["+,-,/", ","] or Separator["+", "-", "/"]
+
+    Evaluates to Literal[...], which grammar generation turns into a named terminal
+    (named after the field) with one choice per symbol, e.g. OPERATOR: "+" | "-" | "/"
+    """
+
+    def __class_getitem__(cls, item):
+        if not isinstance(item, tuple):
+            item = (item,)
+        if len(item) == 2 and isinstance(item[0], str) and isinstance(item[1], str):
+            # joined-string form: Separator["+,-,/", ","]
+            choices = tuple(item[0].split(item[1]))
+        else:
+            # one-symbol-per-arg form: Separator["+", "-", "/"]
+            choices = tuple(item)
+        return Literal[choices]

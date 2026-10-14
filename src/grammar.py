@@ -1,7 +1,7 @@
 from annotationlib import ForwardRef
 from dataclasses import dataclass, is_dataclass
 from types import GenericAlias, NoneType
-from typing import Any, TypeIs, Union, cast, get_args
+from typing import Any, Literal, TypeIs, Union, cast, get_args, get_origin
 
 from lark import Lark, ast_utils
 from typing_extensions import _AnnotatedAlias
@@ -164,10 +164,16 @@ def _for_any_inner(defs: dt, a: Any) -> str:
 
 
 def _for_field(defs: dt, field: PyFieldDefinition) -> str:
-    if field.is_static:
+    if field.is_static and isinstance(field.default_value, str):
         return f'"{field.default_value}"'
-    # handle this with a specific type, not just str
-    if field.type == str:
+    elif get_origin(field.type) is Literal:
+        # e.g. operator: Separator["+,-,/,*", ","] -> OPERATOR: "+" | "-" | "/" | "*"
+        # (a named terminal, so the token survives into the dataclass, unlike inline literals)
+        name = field.name.upper()
+        choices = " | ".join(f'"{c}"' for c in get_args(field.type))
+        defs[name] = choices
+        return name
+    elif field.type == str:
         return field.name.upper()
     other = _for_any(defs, field.type)
     return other

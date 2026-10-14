@@ -8,6 +8,7 @@ from src.ast_primitives import (
     Float,
     Ident,
     Int,
+    Literals,
     Repeater,
     String,
 )
@@ -32,6 +33,7 @@ class Expression(at):
         | MapLiteralExpression
         | SetLiteralExpression
         | ExpressionBody
+        | InfixOperatorExpression
     )
 
 
@@ -260,6 +262,20 @@ class FunctionDefinition(at):
     args: FunctionArgs
     returns: FunctionReturns
     body: ExpressionBody
+
+
+@dataclass
+class InfixOperatorExpression(at):
+    # should have an 'ident expression'
+    # same for variable assignment, a.b.c() + 10 + a, but disallow arbitrary expressions? or do I allow?
+    left_hand: Ident
+    operator: Literals["+,-,*,/,//,%,%%,==,!=,<,<=,>,>=", ","]
+    right_hand: Ident
+
+
+# Logical Infix Operators: and | or
+# Logical Prefix Operator(s): not
+# Assignment Operators: = += -= and= or= etc
 
 
 class ToAst(Transformer):
