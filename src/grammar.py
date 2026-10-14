@@ -1,3 +1,5 @@
+import re
+
 from annotationlib import ForwardRef
 from dataclasses import dataclass, is_dataclass
 from functools import cache
@@ -55,6 +57,9 @@ def _get_args_from_union(union: Union) -> list[type]:
 class dt:
     names: dict[str, str]
     types_done: dict[type, str]
+    # choices of every terminal generated from a Literals[...] field, by terminal
+    # name; used to guard cross-terminal prefix collisions (see below)
+    literal_terminals: dict[str, list[str]]
 
     def __getitem__(self, key: str, default: str | None = None) -> str | None:
         return self.names.get(key, default)
@@ -189,13 +194,55 @@ def _for_field(defs: dt, field: PyFieldDefinition) -> str:
         # e.g. operator: Separator["+,-,/,*", ","] -> OPERATOR: "+" | "-" | "/" | "*"
         # (a named terminal, so the token survives into the dataclass, unlike inline literals)
         name = f"{field.name.upper()}{literals}"
-        choices = " | ".join(f'"{c}"' for c in get_args(field.type))
-        defs[name] = choices
+        choices = list(get_args(field.type))
+        defs.literal_terminals[name] = choices
+        defs[name] = " | ".join(f'"{c}"' for c in choices)
         return name
     elif field.type == str:
         return field.name.upper()
     other = _for_any(defs, field.type)
     return other
+
+
+def _escape_for_regex_terminal(s: str) -> str:
+    # escape for embedding inside a lark /.../ terminal pattern: regex
+    # metacharacters, and / (which would otherwise end the terminal literal)
+    return re.sub(r"([\\^$.|?*+()\[\]{}/])", r"\\\1", s)
+
+
+def _colliding_continuations(choice: str, terminal: str, all_terminals: dict[str, list[str]]) -> set[str]:
+    # every way another terminal's longer choice continues past `choice`, e.g.
+    # for choice "/" against a terminal containing "//=", the continuations are
+    # "/" and "="
+    return {
+        other_choice[len(choice):]
+        for other_name, other_choices in all_terminals.items()
+        if other_name != terminal
+        for other_choice in other_choices
+        if other_choice != choice and other_choice.startswith(choice)
+    }
+
+
+def _guard_prefix_collisions(defs: dt) -> None:
+    """Lark's lexer is first-match-wins across terminals (sorted by max_width),
+    not longest-match: a terminal that happens to sort ahead can steal a shorter
+    token that a longer choice in another terminal should have matched, e.g.
+    an assignment terminal containing "=" lexing the first "=" of "==".
+    Within one terminal lark already tries longer choices first; across
+    terminals, give any such prefix a negative lookahead for the longer
+    choices, so only non-colliding input can match it."""
+    for name, choices in defs.literal_terminals.items():
+        if not any(_colliding_continuations(c, name, defs.literal_terminals) for c in choices):
+            continue
+        parts = []
+        for choice in choices:
+            continuations = _colliding_continuations(choice, name, defs.literal_terminals)
+            if continuations:
+                lookahead = "|".join(_escape_for_regex_terminal(c) for c in sorted(continuations))
+                parts.append(f"/{_escape_for_regex_terminal(choice)}(?!{lookahead})/")
+            else:
+                parts.append(f'"{choice}"')
+        defs.names[name] = " | ".join(parts)
 
 
 def _is_repeated_field(field: PyFieldDefinition) -> bool:
@@ -231,13 +278,14 @@ def _for_class(defs: dt, cls: type):
 
 
 def _get_grammar():
-    definitions = dt({}, {})
+    definitions = dt({}, {}, {})
     _for_class(definitions, Start)
     # for k, v in definitions.items():
     #     print(f"{k}: {v}")
     # define start
     # define all others
     # add the whitespace/ignore stuff
+    _guard_prefix_collisions(definitions)
     def_strings = "\n".join(f"{k}: {v}" for k, v in definitions.names.items())
     final_grammar = f"{def_strings}\n\n{constants}"
     return final_grammar

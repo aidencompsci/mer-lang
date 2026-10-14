@@ -8,4 +8,13 @@ fn main() {
     user.name = "new name"
     user.age = 1
     user.get_friend().name = "friend name"
+    user.age += 1
+    user.age -= 1
+    user.age *= 2
+    user.age /= 2
+    user.age //= 2
+    user.age %= 2
+    user.age %%= 2
+    user.name and= "x"
+    user.name or= "x"
 }

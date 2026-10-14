@@ -75,7 +75,12 @@ class DotChain(at):
 
 @dataclass
 class DotChainItem(at):
-    item: Ident | FunctionCallExpression | DotChainIdentContinuation | DotChainCallContinuation
+    item: (
+        Ident
+        | FunctionCallExpression
+        | DotChainIdentContinuation
+        | DotChainCallContinuation
+    )
 
 
 @dataclass
@@ -185,8 +190,24 @@ class AssignableCallContinuation(at):
 class VarAssignment(at):
     # Should be 'assignment expression' (handle dots/fcalls/etc)
     assign_to: AssignableExpression
-    eq = "="
+    assign_operator: Literals["=,+=,-=,*=,/=,//=,%=,%%=,and=,or=", ","]
     expr: Expression
+
+
+"""
+a += 1  # a equals a add 1
+a -= 1  # sub
+a *= 1  # mul
+a /= 1  # div
+a //= 1 # idiv
+a %= 1  # rem
+a %%= 1 # irem
+a and= b  # a equals a and b
+a or= b   # a equals a or b
+a if= b   # a equals b if b
+a if+= b  # a equals a+b if b
+a if-= b  # a equals a+b if b
+"""
 
 
 @dataclass
