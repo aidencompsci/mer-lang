@@ -392,6 +392,11 @@ class ExpressionBodyEither(at):
 
 
 @dataclass
+class ExpressionBodyThing(at):
+    body: Expression
+
+
+@dataclass
 class FunctionReturns(at):
     type: TypeAnnotation | None = None
 
@@ -409,7 +414,7 @@ class FunctionDefinition(at):
 class IfExpression(at):
     if_ = "if"
     cond: Expression
-    body: ExpressionBodyEither
+    body: ExpressionBodyThing
     continuation: IfContinuation | None = None
 
 
@@ -422,14 +427,14 @@ class IfContinuation(at):
 class ElseIfExpression(at):
     elif_ = "elif"
     cond: Expression
-    body: ExpressionBodyEither
+    body: ExpressionBodyThing
     continuation: IfContinuation | None = None
 
 
 @dataclass
 class ElseExpression(at):
     else_ = "else"
-    body: ExpressionBodyEither
+    body: ExpressionBodyThing
 
 
 @dataclass
