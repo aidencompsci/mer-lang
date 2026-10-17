@@ -5,13 +5,14 @@ from pydantic.dataclasses import dataclass
 
 from src.ast_primitives import (
     Bool,
+    FcallIdent,
     Float,
     Ident,
     Int,
     Literals,
-    OneOrMoreOf,
     Repeater,
     String,
+    StructInitIdent,
 )
 
 
@@ -40,6 +41,7 @@ class Expression(at):
         | PrefixLogicalOperator
         | FunctionCallExpression
         | DotChainExpression
+        | IfExpressionSequence
     )
 
 
@@ -114,7 +116,7 @@ class FunctionCallArgs(at, al):
 
 @dataclass
 class FunctionCallExpression(at):
-    name: Ident
+    name: FcallIdent
     open = "("
     args: FunctionCallArgs
     close = ")"
@@ -240,7 +242,7 @@ class TypeInitializationBody(at, al):
 
 @dataclass
 class TypeInitializationExpression(at):
-    name: Ident
+    name: StructInitIdent
     body: TypeInitializationBody
 
 
@@ -305,7 +307,7 @@ class TypeTypeAnnotationPropField(at):
 @dataclass
 class TypeTypeAnnotationPropFunc(at):
     fn = "fn"
-    name: Ident
+    name: FcallIdent
     open = "("
     types: FunctionTypeAnnotationArgs
     close = ")"
@@ -397,9 +399,23 @@ class FunctionReturns(at):
 @dataclass
 class FunctionDefinition(at):
     fn = "fn"
-    name: Ident
+    name: FcallIdent
     args: FunctionArgs
     returns: FunctionReturns
+    body: ExpressionBodyEither
+
+
+@dataclass
+class IfExpressionSequence(at):
+    if_: IfExpression
+    # many else if
+    # may else
+
+
+@dataclass
+class IfExpression(at):
+    if_ = "if"
+    cond: Expression
     body: ExpressionBodyEither
 
 
@@ -430,6 +446,8 @@ class PrefixLogicalOperator(at):
 
 class ToAst(Transformer):
     IDENT = Ident
+    FCALLIDENT = FcallIdent
+    STRUCTINITIDENT = StructInitIdent
     FLOAT = Float
     INT = Int
     STRING = String

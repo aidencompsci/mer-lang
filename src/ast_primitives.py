@@ -18,9 +18,31 @@ class Regex(Protocol):
 class Ident(str, Regex):
     @staticmethod
     def get_regex() -> str:
-        return (
-            r"/(?!(?:not|and|or|let|true|false|list|set|map)\b)[a-zA-Z_][a-zA-Z_0-9]*/"
-        )
+        return r"/(?!(?:match|return|if|for|not|and|or|let|true|false|list|set|map)\b)[a-zA-Z_][a-zA-Z_0-9]*/"
+
+
+@stddls(init=False, repr=False)
+class FcallIdent(str, Regex):
+    @staticmethod
+    def get_regex() -> str:
+        return r"/(?!(?:match|return|if|for|not|and|or|let|true|false|list|set|map)\b)[a-zA-Z_][a-zA-Z_0-9]*(?=\()/"
+
+    @staticmethod
+    def get_priority() -> int:
+        # must win the equal-length tie against plain IDENT on "foo(":
+        # lark breaks lexer ties by terminal priority
+        return 2
+
+
+@stddls(init=False, repr=False)
+class StructInitIdent(str, Regex):
+    @staticmethod
+    def get_regex() -> str:
+        return r"/(?!(?:match|return|if|for|not|and|or|let|true|false|list|set|map)\b)[a-zA-Z_][a-zA-Z_0-9]*(?=\{)/"
+
+    @staticmethod
+    def get_priority() -> int:
+        return 2
 
 
 @stddls(init=False, repr=False)

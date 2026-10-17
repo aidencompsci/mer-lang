@@ -150,7 +150,12 @@ def _for_repeater[T](defs: dt, r: Repeater[type[T]] | NonEmptyRepeater[type[T]])
 
 def _for_regex(defs: dt, r: Regex) -> str:
     name = r.__name__.upper()
-    defs[name] = r.get_regex()
+    get_priority = getattr(r, "get_priority", None)
+    priority = get_priority() if get_priority else 0
+    # the priority suffix only belongs on the terminal's own definition
+    # ("FCALLIDENT.2: ..."); references use the bare name, and the suffix is
+    # stripped from the token type, so transformer callbacks stay "FCALLIDENT"
+    defs[f"{name}.{priority}" if priority else name] = r.get_regex()
     return name
 
 
