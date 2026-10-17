@@ -1,7 +1,8 @@
 fn main() {
-    if cond {
-        done
-    }
+    if cond { done }
+    if cond { done } elif cond { done }
+    if cond { done } elif cond { done } else { done }
 
     if cond: done
+    if cond: done elif cond: done else: done
 }

@@ -41,7 +41,7 @@ class Expression(at):
         | PrefixLogicalOperator
         | FunctionCallExpression
         | DotChainExpression
-        | IfExpressionSequence
+        | IfExpression
     )
 
 
@@ -406,16 +406,29 @@ class FunctionDefinition(at):
 
 
 @dataclass
-class IfExpressionSequence(at):
-    if_: IfExpression
-    # many else if
-    # may else
-
-
-@dataclass
 class IfExpression(at):
     if_ = "if"
     cond: Expression
+    body: ExpressionBodyEither
+    continuation: IfContinuation | None = None
+
+
+@dataclass
+class IfContinuation(at):
+    cont: ElseIfExpression | ElseExpression
+
+
+@dataclass
+class ElseIfExpression(at):
+    elif_ = "elif"
+    cond: Expression
+    body: ExpressionBodyEither
+    continuation: IfContinuation | None = None
+
+
+@dataclass
+class ElseExpression(at):
+    else_ = "else"
     body: ExpressionBodyEither
 
 

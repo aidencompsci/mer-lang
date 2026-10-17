@@ -7,6 +7,8 @@ from lark.ast_utils import Ast as at
 from pydantic.dataclasses import dataclass
 from pydantic_core import core_schema
 
+restricted_idents = "match|return|if|for|not|and|or|let|true|false|list|set|map"
+
 
 @runtime_checkable
 class Regex(Protocol):
@@ -18,14 +20,14 @@ class Regex(Protocol):
 class Ident(str, Regex):
     @staticmethod
     def get_regex() -> str:
-        return r"/(?!(?:match|return|if|for|not|and|or|let|true|false|list|set|map)\b)[a-zA-Z_][a-zA-Z_0-9]*/"
+        return rf"/(?!(?:{restricted_idents})\b)[a-zA-Z_][a-zA-Z_0-9]*/"
 
 
 @stddls(init=False, repr=False)
 class FcallIdent(str, Regex):
     @staticmethod
     def get_regex() -> str:
-        return r"/(?!(?:match|return|if|for|not|and|or|let|true|false|list|set|map)\b)[a-zA-Z_][a-zA-Z_0-9]*(?=\()/"
+        return rf"/(?!(?:{restricted_idents})\b)[a-zA-Z_][a-zA-Z_0-9]*(?=\()/"
 
     @staticmethod
     def get_priority() -> int:
@@ -38,7 +40,7 @@ class FcallIdent(str, Regex):
 class StructInitIdent(str, Regex):
     @staticmethod
     def get_regex() -> str:
-        return r"/(?!(?:match|return|if|for|not|and|or|let|true|false|list|set|map)\b)[a-zA-Z_][a-zA-Z_0-9]*(?=\{)/"
+        return rf"/(?!(?:{restricted_idents})\b)[a-zA-Z_][a-zA-Z_0-9]*(?=\{{)/"
 
     @staticmethod
     def get_priority() -> int:
