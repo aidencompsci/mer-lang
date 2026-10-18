@@ -73,7 +73,7 @@ class DotChainExpression(at):
 
 @dataclass
 class DotChain(at):
-    dot = "."
+    dot: Literals[".,?", ","]
     item: DotChainItem
 
 

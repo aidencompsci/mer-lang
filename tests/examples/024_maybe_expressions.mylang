@@ -1,0 +1,3 @@
+fn get_user_age(user_id: uuid) int? {
+    maybe_get_user(user_id)?get_age()
+}
