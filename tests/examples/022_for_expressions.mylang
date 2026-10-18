@@ -4,4 +4,5 @@ fn main() {
     for range(0, 10) {}
     for range(0, 10) let i {}
     for names let name {}
+    let a = for names let name {}
 }

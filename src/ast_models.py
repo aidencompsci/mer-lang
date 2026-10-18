@@ -43,6 +43,7 @@ class Expression(at):
         | DotChainExpression
         | IfExpression
         | ForExpression
+        | MatchExpression
     )
 
 
@@ -320,12 +321,6 @@ class TypeTypeAnnotationProp(at):
     prop: TypeTypeAnnotationPropField | TypeTypeAnnotationPropFunc
 
 
-# @dataclass
-# class TypeTypeAnnotationProps(at, al):
-#     props: Repeater[TypeTypeAnnotationProp, ","]
-
-
-# type{ $prop:$type, ..., fn method(...)..., ... }
 @dataclass
 class TypeTypeAnnotation(at, al):
     type = "type"
@@ -412,21 +407,33 @@ class FunctionDefinition(at):
 
 
 @dataclass
-class ValidForExpression(at):
-    expr: (
-        Ident
-        | VarAssignment
-        | InfixOperatorExpression
-        | InfixLogicalOperator
-        | PrefixLogicalOperator
-        | FunctionCallExpression
-        | DotChainExpression
-    )
+class MatchExpression(at):
+    match_ = "match"
+    expr: Expression
+    open = "{"
+    cases: MatchExpressionCases
+    close = "}"
 
 
 @dataclass
-class ForCond(at):
-    expr: ValidForExpression | None = None
+class MatchExpressionCases(at, al):
+    cases: list[MatchExpressionCase]
+
+
+@dataclass
+class MatchExpressionCase(at):
+    case = "case"
+    # todo: add destructuring pattern type?
+    ident: Ident
+    expr: Expression
+
+
+@dataclass
+class ForExpression(at):
+    for_ = "for"
+    cond: Expression
+    binding: ForBinding
+    body: Expression
 
 
 @dataclass
@@ -438,15 +445,6 @@ class ForBindingExpression(at):
 @dataclass
 class ForBinding(at):
     bind: ForBindingExpression | None = None
-
-
-@dataclass
-class ForExpression(at):
-    for_ = "for"
-    # cond: ValidForExpression
-    cond: Expression
-    binding: ForBinding
-    body: Expression
 
 
 @dataclass

@@ -6,4 +6,6 @@ fn main() {
     if cond "done"
     if cond "done" elif cond "done" else "done"
 
+    let a = if cond "done"
+    let a = if cond "done" elif cond "done" else "done"
 }
