@@ -42,6 +42,7 @@ class Expression(at):
         | FunctionCallExpression
         | DotChainExpression
         | IfExpression
+        | ForExpression
     )
 
 
@@ -408,6 +409,44 @@ class FunctionDefinition(at):
     args: FunctionArgs
     returns: FunctionReturns
     body: ExpressionBodyEither
+
+
+@dataclass
+class ValidForExpression(at):
+    expr: (
+        Ident
+        | VarAssignment
+        | InfixOperatorExpression
+        | InfixLogicalOperator
+        | PrefixLogicalOperator
+        | FunctionCallExpression
+        | DotChainExpression
+    )
+
+
+@dataclass
+class ForCond(at):
+    expr: ValidForExpression | None = None
+
+
+@dataclass
+class ForBindingExpression(at):
+    let = "let"
+    ident: Ident
+
+
+@dataclass
+class ForBinding(at):
+    bind: ForBindingExpression | None = None
+
+
+@dataclass
+class ForExpression(at):
+    for_ = "for"
+    # cond: ValidForExpression
+    cond: Expression
+    binding: ForBinding
+    body: Expression
 
 
 @dataclass

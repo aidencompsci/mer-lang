@@ -1,0 +1,7 @@
+fn main() {
+    for true {}
+    for running {}
+    for range(0, 10) {}
+    for range(0, 10) let i {}
+    for names let name {}
+}
