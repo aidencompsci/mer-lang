@@ -1,0 +1,6 @@
+fn main() {
+    let adult_names = names
+        .filter(_.age > 18)
+        .map(_.name)
+        .join(", ")
+}

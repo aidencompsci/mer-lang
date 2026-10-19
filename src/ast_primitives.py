@@ -7,7 +7,29 @@ from lark.ast_utils import Ast as at
 from pydantic.dataclasses import dataclass
 from pydantic_core import core_schema
 
-restricted_idents = "match|return|if|for|not|and|or|let|true|false|list|set|map"
+restricted_ident_set = [
+    "match",
+    "return",
+    "if",
+    "for",
+    "not",
+    "and",
+    "or",
+    "let",
+    "true",
+    "false",
+    "list",
+    "set",
+    "map",
+]
+
+restricted_idents: str = "|".join(restricted_ident_set)
+restricted_fcall_set = [
+    "let",
+    "true",
+    "false",
+]
+restrict_fcall_ident: str = "|".join(restricted_fcall_set)
 
 
 @runtime_checkable
@@ -27,7 +49,7 @@ class Ident(str, Regex):
 class FcallIdent(str, Regex):
     @staticmethod
     def get_regex() -> str:
-        return rf"/(?!(?:{restricted_idents})\b)[a-zA-Z_][a-zA-Z_0-9]*(?=\()/"
+        return rf"/(?!(?:{restrict_fcall_ident})\b)[a-zA-Z_][a-zA-Z_0-9]*(?=\()/"
 
     @staticmethod
     def get_priority() -> int:

@@ -17,11 +17,10 @@ from src.ast_primitives import Ident, NonEmptyRepeater, OneOrMoreOf, Regex, Repe
 from src.py_ast_reflection import PyFieldDefinition, get_class_fields
 
 constants = r"""
-    NL: /(\r?\n)+/
     NAME: /[a-zA-Z_][a-zA-Z_0-9]*/
     %import common.NAME
-    %import common.WS_INLINE
-    %ignore WS_INLINE
+    %import common.WS
+    %ignore WS
 """
 
 
@@ -57,9 +56,13 @@ def _get_args_from_union(union: Union) -> list[type]:
 class dt:
     names: dict[str, str]
     types_done: dict[type, str]
-    # choices of every terminal generated from a Literals[...] field, by terminal
-    # name; used to guard cross-terminal prefix collisions (see below)
-    literal_terminals: dict[str, list[str]]
+    # interned terminal name for every distinct symbol used in a Literals[...]
+    # field, by symbol text (see _intern_symbol); used to guard cross-terminal
+    # prefix collisions
+    symbol_terminals: dict[str, str]
+    # every static string-literal field ("x = ".""), by symbol text; checked
+    # against symbol_terminals after the walk (see _check_static_literals)
+    static_literals: dict[str, str]
 
     def __getitem__(self, key: str, default: str | None = None) -> str | None:
         return self.names.get(key, default)
@@ -70,12 +73,7 @@ class dt:
 
 def _for_list(defs: dt, inside: Any):
     inside_string = _for_any(defs, inside)
-    # list[X] fields are statement sequences: items are separated by newlines,
-    # with newlines tolerated around the enclosing braces, so that `a` on one
-    # line can never merge with a `{` on the next as `a { ... }`
-    # (the trailing NL? sits inside the []: flanking optionals expand to two
-    # identical empty cases and lark fails with "Rules defined twice")
-    return f"NL? [{inside_string} (NL {inside_string})* NL?]"
+    return f"[{inside_string}*]"
 
 
 def _for_generic_alias(defs: dt, a: GenericAlias) -> str:
@@ -132,24 +130,23 @@ def _isinstance_repeater[T, R](a: Any) -> TypeIs[Repeater[T] | NonEmptyRepeater[
 def _for_repeater[T](defs: dt, r: Repeater[type[T]] | NonEmptyRepeater[type[T]]) -> str:
     repeater_type, origin, separator = _get_repeater_info(r)
     origin_string = _for_any(defs, origin)
-    # newlines are allowed around the separator (and around the whole list) so
-    # comma-separated lists can still be written across multiple lines
-    one_or_more = (
-        f'{origin_string} (NL? "{separator}" NL? {origin_string})*'
-        f' (NL? "{separator}")?'
+    # with newlines ignored by the lexer, comma-separated lists can freely
+    # span lines
+    inner_repeater = (
+        f'{origin_string} ("{separator}" {origin_string})* ("{separator}")?'
     )
     if repeater_type == Repeater:
-        # trailing NL? inside the [] (see _for_list): flanking optionals
-        # expand to two identical empty cases and lark rejects the duplicates
-        return f"NL? [{one_or_more} NL?]"
+        return f"[{inner_repeater}]"
     elif repeater_type == NonEmptyRepeater:
-        return f"NL? {one_or_more} NL?"
+        return inner_repeater
 
     raise Exception("Only two types of repeaters valid")
 
 
 def _for_regex(defs: dt, r: Regex) -> str:
     name = r.__name__.upper()
+    if name in defs.symbol_terminals.values():
+        raise Exception(f"regex terminal {name} collides with an interned symbol terminal")
     get_priority = getattr(r, "get_priority", None)
     priority = get_priority() if get_priority else 0
     # the priority suffix only belongs on the terminal's own definition
@@ -187,22 +184,65 @@ def _for_any_inner(defs: dt, a: Any) -> str:
         raise Exception(f"failed: {type(a)}, {a}")
 
 
-literals = 0
+# how each non-alphanumeric symbol character is spelled inside a terminal name,
+# e.g. "=" -> "EQ", "." -> "DOT"
+_SYMBOL_CHAR_NAMES = {
+    ".": "DOT",
+    "?": "QMARK",
+    "=": "EQ",
+    "+": "PLUS",
+    "-": "MINUS",
+    "*": "STAR",
+    "/": "SLASH",
+    "%": "PCT",
+    "!": "EXCL",
+    "<": "LT",
+    ">": "GT",
+}
+
+
+def _symbol_terminal_name(symbol: str) -> str:
+    parts = []
+    for char in symbol:
+        if char.isalnum():
+            parts.append(char.upper())
+        elif char in _SYMBOL_CHAR_NAMES:
+            parts.append(_SYMBOL_CHAR_NAMES[char])
+        else:
+            raise Exception(f"no terminal-name mapping for {char!r} in symbol {symbol!r}; add it to _SYMBOL_CHAR_NAMES")
+    return "".join(parts)
+
+
+def _intern_symbol(defs: dt, symbol: str) -> str:
+    # Every rule that uses a symbol must reference the same terminal: lark
+    # retypes a terminal's token into any anonymous literal that exactly
+    # matches it (its "unless" machinery), and is first-match-wins across
+    # terminals, so two terminals for one symbol can never coexist.
+    if (name := defs.symbol_terminals.get(symbol)) is not None:
+        return name
+    name = _symbol_terminal_name(symbol)
+    if name in defs.names or name in defs.symbol_terminals.values():
+        raise Exception(f"terminal name {name} for symbol {symbol!r} collides with an existing rule")
+    defs.symbol_terminals[symbol] = name
+    defs[name] = f'"{symbol}"'
+    return name
 
 
 def _for_field(defs: dt, field: PyFieldDefinition) -> str:
-    global literals
     if field.is_static and isinstance(field.default_value, str):
+        defs.static_literals.setdefault(field.default_value, field.name)
         return f'"{field.default_value}"'
     elif get_origin(field.type) is Literal:
-        literals += 1
-        # e.g. operator: Separator["+,-,/,*", ","] -> OPERATOR: "+" | "-" | "/" | "*"
-        # (a named terminal, so the token survives into the dataclass, unlike inline literals)
-        name = f"{field.name.upper()}{literals}"
+        # e.g. operator: Separator["+,-,/,*", ","] -> (PLUS | MINUS | STAR | SLASH)
+        # inline in the rule, where each name is the one terminal for that
+        # symbol across the whole grammar (see _intern_symbol). Named
+        # terminals keep the token in the tree so it survives into the
+        # dataclass, unlike the anonymous inline literals above
         choices = list(get_args(field.type))
-        defs.literal_terminals[name] = choices
-        defs[name] = " | ".join(f'"{c}"' for c in choices)
-        return name
+        terminals = [_intern_symbol(defs, choice) for choice in choices]
+        if len(terminals) == 1:
+            return terminals[0]
+        return f"({' | '.join(terminals)})"
     elif field.type == str:
         return field.name.upper()
     other = _for_any(defs, field.type)
@@ -215,39 +255,46 @@ def _escape_for_regex_terminal(s: str) -> str:
     return re.sub(r"([\\^$.|?*+()\[\]{}/])", r"\\\1", s)
 
 
-def _colliding_continuations(choice: str, terminal: str, all_terminals: dict[str, list[str]]) -> set[str]:
-    # every way another terminal's longer choice continues past `choice`, e.g.
-    # for choice "/" against a terminal containing "//=", the continuations are
-    # "/" and "="
+def _colliding_continuations(symbol: str, symbols: list[str]) -> set[str]:
+    # every way another symbol's terminal continues past `symbol`, e.g. for
+    # "/" against "//=", the continuation is "="
     return {
-        other_choice[len(choice):]
-        for other_name, other_choices in all_terminals.items()
-        if other_name != terminal
-        for other_choice in other_choices
-        if other_choice != choice and other_choice.startswith(choice)
+        other[len(symbol):]
+        for other in symbols
+        if other != symbol and other.startswith(symbol)
     }
+
+
+def _check_static_literals(defs: dt) -> None:
+    """A bare `x = "."` static literal cannot coexist with the interned
+    terminal for the same symbol: lark retypes the terminal's token into the
+    anonymous literal whenever both are lexable in one parser state (its
+    "unless" machinery), silently handing the token to the wrong rule. This
+    is what broke dot chains when "?" was added as an alternative to ".":
+    "." lexed into assignable_chain's anonymous literal and the dot-chain
+    rule never saw its own token."""
+    for symbol, field_name in defs.static_literals.items():
+        if symbol in defs.symbol_terminals:
+            raise Exception(
+                f'static literal {field_name} = "{symbol}" also appears in a '
+                f'Literals[...] field; annotate it as {field_name}: '
+                f'Literals["{symbol}", ","] so the symbol has one shared terminal'
+            )
 
 
 def _guard_prefix_collisions(defs: dt) -> None:
     """Lark's lexer is first-match-wins across terminals (sorted by max_width),
     not longest-match: a terminal that happens to sort ahead can steal a shorter
-    token that a longer choice in another terminal should have matched, e.g.
-    an assignment terminal containing "=" lexing the first "=" of "==".
-    Within one terminal lark already tries longer choices first; across
-    terminals, give any such prefix a negative lookahead for the longer
-    choices, so only non-colliding input can match it."""
-    for name, choices in defs.literal_terminals.items():
-        if not any(_colliding_continuations(c, name, defs.literal_terminals) for c in choices):
+    token that a longer symbol's terminal should have matched, e.g. EQ ("=")
+    lexing the first "=" of "==". Give any symbol that is a proper prefix of
+    another symbol a negative lookahead for the longer symbols' continuations,
+    so only non-colliding input can match it."""
+    symbols = list(defs.symbol_terminals)
+    for symbol, name in defs.symbol_terminals.items():
+        if not (continuations := _colliding_continuations(symbol, symbols)):
             continue
-        parts = []
-        for choice in choices:
-            continuations = _colliding_continuations(choice, name, defs.literal_terminals)
-            if continuations:
-                lookahead = "|".join(_escape_for_regex_terminal(c) for c in sorted(continuations))
-                parts.append(f"/{_escape_for_regex_terminal(choice)}(?!{lookahead})/")
-            else:
-                parts.append(f'"{choice}"')
-        defs.names[name] = " | ".join(parts)
+        lookahead = "|".join(_escape_for_regex_terminal(c) for c in sorted(continuations))
+        defs.names[name] = f"/{_escape_for_regex_terminal(symbol)}(?!{lookahead})/"
 
 
 def _is_repeated_field(field: PyFieldDefinition) -> bool:
@@ -283,13 +330,14 @@ def _for_class(defs: dt, cls: type):
 
 
 def _get_grammar():
-    definitions = dt({}, {}, {})
+    definitions = dt({}, {}, {}, {})
     _for_class(definitions, Start)
     # for k, v in definitions.items():
     #     print(f"{k}: {v}")
     # define start
     # define all others
     # add the whitespace/ignore stuff
+    _check_static_literals(definitions)
     _guard_prefix_collisions(definitions)
     def_strings = "\n".join(f"{k}: {v}" for k, v in definitions.names.items())
     final_grammar = f"{def_strings}\n\n{constants}"
@@ -303,8 +351,6 @@ class Grammar:
     _string: str
 
     def parse(self, text: str) -> Start:
-        # transform after parsing, not inside Lark: only Transformer.transform()
-        # filters out tokens whose callback returns Discard (e.g. NL)
         tree = self._parser.parse(text)
         return cast(Start, self._transformer.transform(tree))
 

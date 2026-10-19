@@ -1,4 +1,4 @@
-from lark import Discard, Transformer
+from lark import Transformer
 from lark.ast_utils import AsList as al
 from lark.ast_utils import Ast as at
 from pydantic.dataclasses import dataclass
@@ -152,7 +152,7 @@ class SetLiteralExpression(at, al):
 class VarDeclaration(at):
     let = "let"
     ident: Ident
-    eq = "="
+    eq: Literals["=", ","]
     expr: Expression
 
 
@@ -169,7 +169,7 @@ class AssignableDotted(at):
 
 @dataclass
 class AssignableChain(at):
-    dot = "."
+    dot: Literals[".", ","]
     item: AssignableChainItem
 
 
@@ -255,7 +255,7 @@ class TypeAnnotationError(at):
 
 @dataclass
 class TypeAnnotationMaybe(at):
-    may = "?"
+    may: Literals["?", ","]
     error: TypeAnnotationError | None = None
 
 
@@ -507,8 +507,3 @@ class ToAst(Transformer):
     INT = Int
     STRING = String
     BOOL = Bool
-
-    def NL(self, _):
-        # newlines are only significant to the parser (they separate statements);
-        # they carry no meaning in the AST
-        return Discard
