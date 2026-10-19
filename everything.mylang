@@ -16,9 +16,9 @@ x = 2           # assign x
 1   # int
 
 ## Literal - Complex literals 
-[string]      # list of strings
-{string}      # set of string
-{string:int} # map of string to int
+list[string]      # list of strings
+set{string}      # set of string
+map{string:int} # map of string to int
 
 
 # 'Packages' / 'Namespaces'
@@ -60,7 +60,7 @@ match num {
 }
 
 ## Control - Colons -> single expression
-if true: fmt.println("done")
+if true fmt.println("done")
 ## Control - Brackets -> expression blocks
 if true { fmt.println("done") }
 ## Control - Expr Blocks: evaluates to the latest expr
@@ -70,7 +70,7 @@ let x = {
 } ## => "x"
 
 ## Control - Everything is an expression
-names: [string]
+names: list[string]
 let latest_name: string? = for names let name { name }
 
 # Functions
@@ -87,7 +87,7 @@ fn fib(n: int) int: match n {
 
 ## Functions - variadic / named return
 fn sum(..nums: int) res:int {
-    for nums let n: res += n    
+    for nums let n res += n    
 }
 ## ^ expanded form ^
 fn sum(..nums: int) int {
@@ -176,7 +176,7 @@ p$.(...)
 ## Ternary
     # emergent
 let res = if cond {x} else {y}
-let res = if cond: x else: y
+let res = if cond x else y
     # native syntax?
 let res = if cond do x else y
 
@@ -195,13 +195,13 @@ type MyInt int
 # Builtin Vector/Matrix
 
 # Lists
-let names: [string] = ["alice", "bob", ...]
+let names: list[string] = list["alice", "bob", ...]
 # Sets
-let names: {string} = {"alice", "bob", ...}
+let names: set{string} = set{"alice", "bob", ...}
 # Maps
-let name_to_balance: {string, int} = {"alice": 10, "bob": 100}
+let name_to_balance: map{string:int} = map{"alice": 10, "bob": 100}
 # Objects (similar to maps)
-let people: type{name: string, balance: int} = [
+let people: type{name: string, balance: int} = list[
     type{name: "alice", balance: 10 },
     type{name: "bob",   balance: 100},
 ]
