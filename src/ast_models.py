@@ -215,6 +215,18 @@ a if-= b  # a equals a+b if b
 
 
 @dataclass
+class GenericsRepeater(at, al):
+    open = "["
+    generics: Repeater[Ident, ","]
+    close = "]"
+
+
+@dataclass
+class GenericsDefinition(at):
+    generics: GenericsRepeater | None = None
+
+
+@dataclass
 class TypeDefinitionBody(at, al):
     open = "{"
     properties: Repeater[FunctionArg, ","]
@@ -225,6 +237,7 @@ class TypeDefinitionBody(at, al):
 class TypeDefinition(at):
     type = "type"
     name: Ident
+    generics: GenericsDefinition
     body: TypeDefinitionBody
 
 
@@ -255,6 +268,11 @@ class TypeAnnotationError(at):
 
 @dataclass
 class TypeAnnotationMaybe(at):
+    may: TypeAnnotationMaybeExpr | None = None
+
+
+@dataclass
+class TypeAnnotationMaybeExpr(at):
     may: Literals["?", ","]
     error: TypeAnnotationError | None = None
 
@@ -352,7 +370,9 @@ class TypeAnnotation(at):
         | FunctionTypeAnnotation
         | TypeTypeAnnotation
     )
-    maybe: TypeAnnotationMaybe | None = None
+    # TODO add generics, fold the maybe | None into the type itself
+    generics: GenericsDefinition
+    maybe: TypeAnnotationMaybe
 
 
 @dataclass
@@ -400,7 +420,8 @@ class FunctionReturns(at):
 @dataclass
 class FunctionDefinition(at):
     fn = "fn"
-    name: FcallIdent
+    name: Ident
+    generics: GenericsDefinition
     args: FunctionArgs
     returns: FunctionReturns
     body: ExpressionBodyEither
