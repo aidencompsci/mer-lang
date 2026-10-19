@@ -3,6 +3,13 @@ type Result[T, E] {
     error: E,
 }
 
-fn get_result[T, E](value_or_not: T?E) Result[T, E] {}
+fn get_result[T, E](
+    value_or_not: T?E,
+) Result[T, E]:
+    if value_or_not {
+        Result{value: value_or_not}
+    } else {
+        Result{error: value_or_not}
+    }
 
 fn main() {}
