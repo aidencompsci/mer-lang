@@ -1,3 +1,5 @@
+from typing import Literal
+
 from lark import Transformer
 from lark.ast_utils import AsList as al
 from lark.ast_utils import Ast as at
@@ -18,7 +20,7 @@ from src.ast_primitives import (
 
 @dataclass
 class Start(at, al):
-    start: list[FunctionDefinition | TypeDefinition]
+    start: list[FunctionDefinition | TypeDefinition | TypeDefinitionTag]
 
 
 @dataclass
@@ -239,6 +241,22 @@ class TypeDefinition(at):
     name: Ident
     generics: GenericsDefinition
     body: TypeDefinitionBody
+
+
+@dataclass
+class TypeDefinitionTagBody(at, al):
+    open = "{"
+    properties: Repeater[Ident, ","]
+    close = "}"
+
+
+@dataclass
+class TypeDefinitionTag(at):
+    type = "type"
+    name: Ident
+    generics: GenericsDefinition
+    tag = "tag"
+    body: TypeDefinitionTagBody
 
 
 @dataclass

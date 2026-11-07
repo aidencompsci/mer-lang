@@ -1,0 +1,6 @@
+type Status tag {
+    Starting,
+    Running,
+    Stopping,
+    Stopped,
+}

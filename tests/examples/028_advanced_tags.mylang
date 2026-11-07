@@ -1,0 +1,19 @@
+type Authentication tag {
+    Token{string},
+    UserPass{user: string, pass: string},
+    Code{int},
+}
+fn main() {
+    let auth = Authentication.Token{"string"}
+    let auth = Authentication.UserPass{"username", "password"}
+    let auth = Authentication.Code{1234}
+}
+
+type Result[T, E] tag {
+    Ok{T},
+    Err{E},
+}
+fn main() {
+    let result = Result{"ok"}
+    let result = Result{Err{}}
+}
