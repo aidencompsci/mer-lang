@@ -244,9 +244,34 @@ class TypeDefinition(at):
 
 
 @dataclass
+class TagBodyVariantBodyArgNamed(at):
+    value: Ident
+    colon = ":"
+    type: TypeAnnotation
+
+
+@dataclass
+class TagBodyVariantBodyArg(at):
+    value: TypeAnnotation | TagBodyVariantBodyArgNamed
+
+
+@dataclass
+class TagBodyVariantBody(at, al):
+    open = "{"
+    properties: Repeater[TagBodyVariantBodyArg, ","]
+    close = "}"
+
+
+@dataclass
+class TagBodyVariant(at):
+    ident: Ident
+    tag_body: TagBodyVariantBody | None = None
+
+
+@dataclass
 class TypeDefinitionTagBody(at, al):
     open = "{"
-    properties: Repeater[Ident, ","]
+    properties: Repeater[TagBodyVariant, ","]
     close = "}"
 
 
