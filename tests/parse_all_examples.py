@@ -27,11 +27,11 @@ def parse_all_files():
     for i, filename in enumerate(filenames):
         try:
             parse_file(str(filename))
-            status_symbol = "✓"
+            # status_symbol = "✓"
         except Exception as e:
             status_symbol = "x"
             all_failed.append((i, e))
-        print(f"{status_symbol} {filename.stem}")
+            print(f"{status_symbol} {filename.stem}")
     total = len(filenames)
     passed = total - len(all_failed)
     pass_fail_percent = int((passed / total) * 100)

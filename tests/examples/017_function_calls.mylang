@@ -3,7 +3,7 @@ fn main() {
     other()
     other(1)
     other(
-        1,
+        first: 1,
         2.0,
         "string",
         true,
