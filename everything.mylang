@@ -56,9 +56,6 @@ a& # Address
 p$ # Pointer
 
 
-## Type alias
-type MyInt int
-
 # Builtin Vector/Matrix
 # Struct annotations
 type User {
