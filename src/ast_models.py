@@ -20,7 +20,9 @@ from src.ast_primitives import (
 
 @dataclass
 class Start(at, al):
-    start: list[FunctionDefinition | TypeDefinition | TypeDefinitionTag]
+    start: list[
+        FunctionDefinition | TypeDefinition | TypeDefinitionTag | TypeDefinitionAlias
+    ]
 
 
 @dataclass
@@ -304,6 +306,14 @@ class TypeDefinitionTag(at):
     generics: GenericsDefinition
     tag = "tag"
     body: TypeDefinitionTagBody
+
+
+@dataclass
+class TypeDefinitionAlias(at):
+    type = "type"
+    name: Ident
+    generics: GenericsDefinition
+    aliasing_type: TypeAnnotation
 
 
 @dataclass

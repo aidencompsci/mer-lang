@@ -1,0 +1,4 @@
+type Result[T,E] tag { Ok{T}, Err{E} }
+
+type MyInt int
+type MyResult[TT, EE] Result[T, E]
