@@ -3,7 +3,9 @@ let x,y = 1, 2
 
 ## Importing
 use "core:fmt"
-use "core:fmt" let foo
+let foo = use "core:fmt"
+
+
 
 ## Visibility
 const _symbol1 = 100 # 'private'
@@ -85,29 +87,12 @@ type MyInt int
 
 # Builtin Vector/Matrix
 
-# Lists, Sets, Maps, Types
-let names: list[string] = list["alice", "bob", ...]
-let names: set{string} = set{"alice", "bob", ...}
-let name_to_balance: map{string:int} = map{"alice": 10, "bob": 100}
-let people: list[type{name: string, balance: int}] = list[
-    type{name: "alice", balance: 10 },
-    type{name: "bob",   balance: 100},
-]
-
-# Struct tags
+# Struct annotations
 type User {
     age: int,
     name: string [{fmt:"q"},{json:"username"},{xml:"user-name"},{"javascript object notation":"user-name"}],
 }
 
-# Unions/tagged unions
-type IpAddressHost tag { localhost, ... }
-
-type IpAddress tag {
-    v4{u8, u8, u8, u8},
-    v6{u16, u16, u16, u16, u16, u16, u16, u16},
-    host{IpAddressHost},
-}
 
 # Any type (type narrowing)
 fn print(thing: any) {
@@ -125,13 +110,6 @@ fn print(thing: any) {
     }
 }
 
-## 'Methods'
-# let name = user.get_name()
-fn get_name(self: User) string { ... }
-
-## Class / static methods
-# let user = User.get_user(name, age)
-fn get_user(static: User, name: string, age: int) User { ... }
 
 ## 'May' 'Hook' 'Result'
 fn get_value() int? { ... }
@@ -157,7 +135,7 @@ fn add_report_cost(user: User, report_id: int) Cost?Err {
     let report_cost: Cost = get_report_cost(report)??"no cost"
 
 
-    user.costs +=? report_cost # assuming `report_cost: Cost?`
+    user.costs if+=? report_cost # assuming `report_cost: Cost?`
     report_cost
 }
 fn add_report_cost(user: User, report_id: int) Cost?Err {
