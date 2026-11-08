@@ -1,88 +1,26 @@
-# Variable declarations & Assignments
-let x = 1       # declare x
-let x,y = 1, 2  # declare y, assign x
-x = 2           # assign x
+# Destructuring assignment and declaration
+let x,y = 1, 2
 
-
-# Literal Strings
-## ' and " are identical
-"String"
-'String'
-'\n'
-'C:\\Windows\\notepad.exe'
-
-## Literal Numbers
-1.0 # float
-1   # int
-
-## Literal - Complex literals 
-list[string]      # list of strings
-set{string}      # set of string
-map{string:int} # map of string to int
-
-
-# 'Packages' / 'Namespaces'
-## Package - Importing
+## Importing
 use "core:fmt"
 use "core:fmt" let foo
 
-## Package - Visibility
-const _symbol1 = 100
-const  symbol2 = 100
-# Everything is public, you can 'private' a symbol with a leading underscore
-#   `_symbol1` & `symbol2` are both public, the `_` indicates you should not
-#   depend on _symbol1. It is not private or hidden
+## Visibility
+const _symbol1 = 100 # 'private'
+const  symbol2 = 100 # 'public'
 
 # Control flow
 ## Control - For
-for range(0, 10) let i { ... } # => `for i in range(0, 10): ...`
-for { ... } # => `while true: ...`
-for not done_yet { ... } # => `while not done_yet: ...`
-for names let name { ... } # => `for name in names: ...`
 for names let name, i { ... } # => `for i, name in enumerate(names): ...`
-# `...` is a placeholder.
-# it will parse/typecheck but not compile.
-# kinda the same as `raise NotImplementedError()`
-
-## Control - If
-if x < 10 { ... }
-elif x < 100 { ... }
-else { ... }
 
 ## Control - Match
 match num {
+    # destructuring
     case 1,2,3,5,7 { "prime" }
     case 4,6,8,9,10 { "64" }
-    case let e {
-        f"{e} invalid"
-    }
+    case let e { f"{e} invalid" }
 }
 
-## Control - Colons -> single expression
-if true fmt.println("done")
-## Control - Brackets -> expression blocks
-if true { fmt.println("done") }
-## Control - Expr Blocks: evaluates to the latest expr
-let x = {
-    1 + 1
-    "x" 
-} ## => "x"
-
-## Control - Everything is an expression
-names: list[string]
-let latest_name: string? = for names let name { name }
-
-# Functions
-## Functions - basic examples
-fn multiply(a: int, b: int) int { return a * b }
-fn multiply(a: int, b: int) int { a * b }
-fn multiply(a: int, b: int) { a * b }
-fn multiply(a, b: int) { a * b }
-fn multiply(a, b: int): a * b
-fn fib(n: int) int: match n {
-    case n <= 1: 1
-    case _: fib(n-1) + fib(n-2)
-}
 
 ## Functions - variadic / named return
 fn sum(..nums: int) res:int {
@@ -103,13 +41,14 @@ fn break_v2(v: Vec2): v.x, v.y
 ## Functions - 'pre' function: 'with'
 let x,y = break_v2(...)
 let val = use x,y { # can only closure x and y
-    x*x + y*y
+    x*x + y*y + offset
+    #           ^ error, unknown identifier 'offset'
 }
 
 ## Functions - default values
 fn create_window(title: string, x=0, y=0, w=800, h=450: int) ... { ...}
 
-# # Functions - overloading ?
+# # Functions - Overloading? 
 # fn bool_to_string(b: bool) string { ... }
 # fn int_to_string(i: int) string { ... }
 # fn to_string overload {bool_to_string, int_to_string}
@@ -130,40 +69,6 @@ AType?Err: Err
 AType?Err?: none
 
 # Operators
-## Arithmetic
-1 + 1  # add
-1 - 1  # sub
-1 * 1  # mul
-1 / 1  # div
-1 // 1 # idiv
-1 % 1  # rem
-1 %% 1 # irem?
-
-## Boolean
-1 == 1 # equal
-1 != 1 # not equal
-1 <  1 # 
-1 <= 1
-1 >  1
-1 >= 1
-## Logical?
-not a
-a and b
-a or b
-
-## Compound / Assign
-a += 1  # a equals a add 1
-a -= 1  # sub
-a *= 1  # mul
-a /= 1  # div
-a //= 1 # idiv
-a %= 1  # rem
-a %%= 1 # irem
-a and= b  # a equals a and b
-a or= b   # a equals a or b
-a if= b   # a equals b if b
-a if+= b  # a equals a+b if b
-
 # note: address and pointer not actually used yet, syntax here for docs
 ## Location Operator (Address, Pointer) post-fix
 a&
@@ -172,45 +77,22 @@ p$
 a&.(...)
 p$.(...)
 
-## Ternary
-    # emergent
-let res = if cond {x} else {y}
-let res = if cond x else y
-    # native syntax?
-let res = if cond do x else y
 
 # Advanced Types
 
 ## Type alias
 type MyInt int
-# type Square = Rectangle
-# fn fr(Rectangle) ...
-# fn fs(Square) ...
-# fr(rect)   v/
-# fr(square) v/
-# fs(square) v/
-# fs(rect)   x
 
 # Builtin Vector/Matrix
 
-# Lists
+# Lists, Sets, Maps, Types
 let names: list[string] = list["alice", "bob", ...]
-# Sets
 let names: set{string} = set{"alice", "bob", ...}
-# Maps
 let name_to_balance: map{string:int} = map{"alice": 10, "bob": 100}
-# Objects (similar to maps)
-let people: type{name: string, balance: int} = list[
+let people: list[type{name: string, balance: int}] = list[
     type{name: "alice", balance: 10 },
     type{name: "bob",   balance: 100},
 ]
-
-# Enums (aka 'Tag's)
-type Direction tag { North, South, East, West }
-
-# Structs / aka types
-type Vector3 { x, y, z: float }
-type JsonSerde { value: type { subvalues: ...}, other: ... }
 
 # Struct tags
 type User {
@@ -222,14 +104,10 @@ type User {
 type IpAddressHost tag { localhost, ... }
 
 type IpAddress tag {
-    v4(u8, u8, u8, u8),
-    v6(u16, u16, u16, u16, u16, u16, u16, u16),
-    host(IpAddressHost),
+    v4{u8, u8, u8, u8},
+    v6{u16, u16, u16, u16, u16, u16, u16, u16},
+    host{IpAddressHost},
 }
-
-# Function type
-fn per_name(name_callback: fn(string), names: [string]) {}
-fn fmt_user_ids(formatter: fn(int) string, user_ids: [int]) {}
 
 # Any type (type narrowing)
 fn print(thing: any) {
@@ -246,13 +124,6 @@ fn print(thing: any) {
         case .type let (binding) { ... }
     }
 }
-
-# Generics
-# auto identify any starting lowercase t type annotation
-fn map(mappee: [tI], mapper: fn(tI) tR) [tR] { ... }
-fn clamp(a, b: t) t { ... } # how do I say t must be int or float
-type May[t1] tag { some(t1), none }
-type Result[tO, tE] { Ok(tO), Err(tE) }
 
 ## 'Methods'
 # let name = user.get_name()
