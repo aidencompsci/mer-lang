@@ -244,21 +244,38 @@ class TypeDefinition(at):
 
 
 @dataclass
-class TagBodyVariantBodyArgNamed(at):
+class InitializationParamNamed(at):
+    value: Ident
+    colon = ":"
+    type: Expression
+
+
+@dataclass
+class InitializationParamNamedOrExpr(at):
+    value: Expression | InitializationParamNamed
+
+
+@dataclass
+class InitializationParamList(at, al):
+    values: Repeater[InitializationParamNamedOrExpr, ","]
+
+
+@dataclass
+class TypeAnnotationParamNamed(at):
     value: Ident
     colon = ":"
     type: TypeAnnotation
 
 
 @dataclass
-class TagBodyVariantBodyArg(at):
-    value: TypeAnnotation | TagBodyVariantBodyArgNamed
+class TypeAnnotationTypeOrNamed(at):
+    value: TypeAnnotation | TypeAnnotationParamNamed
 
 
 @dataclass
 class TagBodyVariantBody(at, al):
     open = "{"
-    properties: Repeater[TagBodyVariantBodyArg, ","]
+    properties: Repeater[TypeAnnotationTypeOrNamed, ","]
     close = "}"
 
 
@@ -292,9 +309,11 @@ class TypeInitializationBodyProperty(at):
 
 
 @dataclass
-class TypeInitializationBody(at, al):
+# class TypeInitializationBody(at, al):
+class TypeInitializationBody(at):
     open = "{"
-    properties: Repeater[TypeInitializationBodyProperty, ","]
+    # properties: Repeater[TypeInitializationBodyProperty, ","]
+    properties: InitializationParamList
     close = "}"
 
 
