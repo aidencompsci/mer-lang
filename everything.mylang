@@ -118,9 +118,10 @@ fn add_report_cost(user: User, report_id: int) Cost?Err {
 
 # *missing*
 # string prefixes
-    # f strings
-    # b strings
-    # t strings
+    # f format
+    # b binary
+    # t template
+    # r regex
 # bitwise operators
 # operator chaining/relative: `1 < x < 10` but also `a and b and c`
 # break/continue, simple
