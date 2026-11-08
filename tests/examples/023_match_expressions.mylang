@@ -1,8 +1,8 @@
 fn main() {
     match names {
         case other do_this()
-        case one do_that()
-        case _ {
+        case one   do_that()
+        case _     {
             print("triggered default")
             "default_string"
         }
@@ -10,8 +10,8 @@ fn main() {
 
     let a = match names {
         case other do_this()
-        case one do_that()
-        case _ {
+        case one   do_that()
+        case _     {
             print("triggered default")
             "default_string"
         }

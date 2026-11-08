@@ -45,10 +45,9 @@ for names let name, i { ... } # => `for i, name in enumerate(names): ...`
 # kinda the same as `raise NotImplementedError()`
 
 ## Control - If
-if x >= 0 { ... }
-if (let x1 = foo()) < 10 { ...}
-else if x1 < 100 { ... }
-else { ... x1 ...}
+if x < 10 { ... }
+elif x < 100 { ... }
+else { ... }
 
 ## Control - Match
 match num {
