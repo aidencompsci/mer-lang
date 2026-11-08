@@ -329,10 +329,8 @@ class TypeInitializationBodyProperty(at):
 
 
 @dataclass
-# class TypeInitializationBody(at, al):
 class TypeInitializationBody(at):
     open = "{"
-    # properties: Repeater[TypeInitializationBodyProperty, ","]
     properties: InitializationParamList
     close = "}"
 
@@ -540,8 +538,6 @@ class MatchExpressionCases(at, al):
 @dataclass
 class MatchExpressionCase(at):
     case = "case"
-    # todo: add destructuring pattern type?
-    # ident: Ident
     idents: DestructuringPattern
     expr: Expression
 
@@ -557,7 +553,6 @@ class ForExpression(at):
 @dataclass
 class ForBindingExpression(at):
     let = "let"
-    # ident: Ident
     idents: DestructuringPattern
 
 
