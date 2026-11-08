@@ -250,6 +250,11 @@ class InitializationParamNamed(at):
     type: Expression
 
 
+# @dataclass
+# class DefaultSpread(at):
+#     spread: Literals["..", ","]
+
+
 @dataclass
 class InitializationParamNamedOrExpr(at):
     value: Expression | InitializationParamNamed
@@ -440,9 +445,14 @@ class TypeAnnotation(at):
         | TypeTypeAnnotation
         | TypeTagAnnotation
     )
-    # TODO add generics, fold the maybe | None into the type itself
     generics: GenericsDefinition
     maybe: TypeAnnotationMaybe
+
+
+@dataclass
+class FunctionArgDefault(at):
+    equals: Literals["=", ","]
+    expr: Expression
 
 
 @dataclass
@@ -450,6 +460,7 @@ class FunctionArg(at):
     name: Ident
     colon = ":"
     type: TypeAnnotation
+    default_value: FunctionArgDefault | None = None
 
 
 @dataclass

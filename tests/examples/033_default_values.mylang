@@ -1,0 +1,11 @@
+type Default {
+    value: int = 10,
+    value: string = {"10"},
+    zerodefault: int,
+    nonedefault: int?,
+}
+
+fn get_default(self: Default, value: int = 10, othervalue: string = "10") {}
+fn main() {
+    let default = Default{}
+}
