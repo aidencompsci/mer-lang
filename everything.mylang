@@ -47,46 +47,19 @@ let val = use x,y { # can only closure x and y
     #           ^ error, unknown identifier 'offset'
 }
 
-## Functions - default values
-fn create_window(title: string, x=0, y=0, w=800, h=450: int) ... { ...}
+# Defaults
+any: none
+type: type{}
 
-# # Functions - Overloading? 
-# fn bool_to_string(b: bool) string { ... }
-# fn int_to_string(i: int) string { ... }
-# fn to_string overload {bool_to_string, int_to_string}
-# # not sure if this is the syntax I want. Not sure how python would handle this?
+# Location Operators (not used yet)
+a& # Address
+p$ # Pointer
 
-# Primitives / Defaults
-bool: false
-int: 0
-float: 0.0
-string: ""
-complex: 0i + 0j
-
-# Meta Types
-any: type{} # what is the default of an 'any' value
-type: Type{}
-AType?: none
-AType?Err: Err
-AType?Err?: none
-
-# Operators
-# note: address and pointer not actually used yet, syntax here for docs
-## Location Operator (Address, Pointer) post-fix
-a&
-p$
-# will auto open auto-complete
-a&.(...)
-p$.(...)
-
-
-# Advanced Types
 
 ## Type alias
 type MyInt int
 
 # Builtin Vector/Matrix
-
 # Struct annotations
 type User {
     age: int,
