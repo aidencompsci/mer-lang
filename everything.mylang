@@ -11,19 +11,6 @@ let foo = use "core:fmt"
 const _symbol1 = 100 # 'private'
 const  symbol2 = 100 # 'public'
 
-# Control flow
-## Control - For
-for names let name, i { ... } # => `for i, name in enumerate(names): ...`
-
-## Control - Match
-match num {
-    # destructuring
-    case 1,2,3,5,7 { "prime" }
-    case 4,6,8,9,10 { "64" }
-    case let e { f"{e} invalid" }
-}
-
-
 ## Functions - variadic / named return
 fn sum(..nums: int) res:int {
     for nums let n res += n    
