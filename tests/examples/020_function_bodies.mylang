@@ -15,3 +15,7 @@ fn other(): 100
 fn other(): 100.01
 fn other(): "strING"
 fn other(): match n {}
+fn other(n: int) int: match n {
+    case one 1
+    case _   0
+}
