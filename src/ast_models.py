@@ -153,9 +153,14 @@ class SetLiteralExpression(at, al):
 
 
 @dataclass
+class DestructuringPattern(at, al):
+    patterns: Repeater[Ident, ","]
+
+
+@dataclass
 class VarDeclaration(at):
     let = "let"
-    ident: Ident
+    idents: DestructuringPattern
     eq: Literals["=", ","]
     expr: Expression
 
@@ -520,7 +525,7 @@ class FunctionDefinition(at):
 
 @dataclass
 class MatchExpression(at):
-    match_ = "match"
+    match = "match"
     expr: Expression
     open = "{"
     cases: MatchExpressionCases
@@ -536,7 +541,8 @@ class MatchExpressionCases(at, al):
 class MatchExpressionCase(at):
     case = "case"
     # todo: add destructuring pattern type?
-    ident: Ident
+    # ident: Ident
+    idents: DestructuringPattern
     expr: Expression
 
 
@@ -551,7 +557,8 @@ class ForExpression(at):
 @dataclass
 class ForBindingExpression(at):
     let = "let"
-    ident: Ident
+    # ident: Ident
+    idents: DestructuringPattern
 
 
 @dataclass

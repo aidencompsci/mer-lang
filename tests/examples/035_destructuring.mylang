@@ -1,0 +1,8 @@
+fn main() {
+    let a,b = get_thing()
+    for names let i,name { }
+    let even_odd = match num {
+        case one,three,to,nine "odd"
+        case zero,two,to,eight "even"
+    }
+}
