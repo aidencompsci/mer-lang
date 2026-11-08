@@ -5,4 +5,8 @@ fn main() {
         case one,three,to,nine "odd"
         case zero,two,to,eight "even"
     }
+    let even_odd = match num {
+        case 1,3,5,7,9 "odd"
+        case 0,2,4,6,8 "even"
+    }
 }

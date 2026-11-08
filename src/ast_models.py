@@ -26,15 +26,17 @@ class Start(at, al):
 
 
 @dataclass
+class Primitives(at):
+    expr: Int | Float | String | Bool
+
+
+@dataclass
 class Expression(at):
     expr: (
         VarDeclaration
         | VarAssignment
         | Ident
-        | Int
-        | Float
-        | String
-        | Bool
+        | Primitives
         | TypeInitializationExpression
         | ListLiteralExpression
         | MapLiteralExpression
@@ -536,9 +538,19 @@ class MatchExpressionCases(at, al):
 
 
 @dataclass
+class MatchExpressionCasePatternType(at):
+    expr: Ident | Primitives
+
+
+@dataclass
+class MatchExpressionCasePattern(at, al):
+    patterns: Repeater[MatchExpressionCasePatternType, ","]
+
+
+@dataclass
 class MatchExpressionCase(at):
     case = "case"
-    idents: DestructuringPattern
+    patterns: MatchExpressionCasePattern
     expr: Expression
 
 
