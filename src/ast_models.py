@@ -410,6 +410,13 @@ class TypeTypeAnnotation(at, al):
 
 
 @dataclass
+class TypeTagAnnotation(at):
+    type = "type"
+    tag = "tag"
+    props: TypeDefinitionTagBody
+
+
+@dataclass
 class RawTypeAnnotation(at):
     type: Ident
 
@@ -431,6 +438,7 @@ class TypeAnnotation(at):
         | TupleTypeAnnotation
         | FunctionTypeAnnotation
         | TypeTypeAnnotation
+        | TypeTagAnnotation
     )
     # TODO add generics, fold the maybe | None into the type itself
     generics: GenericsDefinition

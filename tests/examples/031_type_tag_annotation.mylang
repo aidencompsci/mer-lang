@@ -1,0 +1,8 @@
+type User {
+    name: string,
+    age: int,
+    status: type tag {
+        Alive,
+        Dead,
+    },
+}
