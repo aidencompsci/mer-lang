@@ -1,0 +1,11 @@
+type User { age: int, }
+
+fn get_age(self: User): self.age
+
+fn new(type: User, age: int): User{age}
+
+fn main() {
+    let user = User.new(10)
+    let age = user.get_age()
+
+}
