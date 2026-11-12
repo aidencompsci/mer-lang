@@ -17,6 +17,15 @@ fn main() {
     not a
     a + 1
     1 + a
-    {1} + {1}
+    (a) + (a)
+    (a) + {a}
+    {a} + (a)
+    {a} + {a}
+    (a + a)
+    {a + a}
+    (a + a) + a
+    {a + a} + a
+    ((a + a) + a)
+    {{a + a} + a}
     set{} + set{}
 }

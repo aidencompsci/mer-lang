@@ -50,7 +50,15 @@ class Expression(at):
         | IfExpression
         | ForExpression
         | MatchExpression
+        | ParenExpression
     )
+
+
+@dataclass
+class ParenExpression(at):
+    open = "("
+    expr: Expression
+    close = ")"
 
 
 @dataclass
