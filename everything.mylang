@@ -6,6 +6,25 @@ use "core:fmt"
 let foo = use "core:fmt"
 
 
+let rl = extern "go:github.com/raylib.etc" {
+    fn init_window(width: int, height: int, title: string)
+    fn close_window()
+    fn window_should_close() bool
+
+    type Vector2 { x: float, y: float }
+
+    fn draw_pixel(x: int, y: int, color: Color)
+    fn draw_pixel(self: Vector2, color: Color)
+    fn draw_line(x1: int, y1: int, x2: int, y2: int, color: Color)
+    fn draw_line(self: Vector2, end: Vector2, color: Color)
+    fn draw_line(self: Vector2, end: Vector2, thick: float, color: Color)
+    fn draw_line_strip(points: list[Vector2], color: Color)
+    fn draw_line_bezier(self: Vector2, end: Vector2, thick: float, color: Color)
+    fn draw_line_dashed(self: Vector2, end: Vector2, dash_size: int, space_size: int, color: Color)
+
+}
+
+
 
 ## Visibility
 const _symbol1 = 100 # 'private'
