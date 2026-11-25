@@ -3,10 +3,10 @@ let x,y = 1, 2
 
 ## Importing
 use "core:fmt"
-let foo = use "core:fmt"
+const foo = use "core:fmt"
 
 
-let rl = extern "go:github.com/raylib.etc" {
+const rl = extern "go:github.com/raylib.etc" {
     fn init_window(width: int, height: int, title: string)
     fn close_window()
     fn window_should_close() bool
