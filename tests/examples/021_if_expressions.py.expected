@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+from typing import Any
 def __mylang_irem(a, b):
     """Nim-style irem: remainder with the sign of the dividend."""
     return a - __mylang_idiv(a, b) * b
@@ -39,6 +41,6 @@ def main():
         __mylang_if_5 = "done"
     a = ("done" if cond else None)
     a = ("done" if cond else ("done" if cond else "done"))
-    return ("done" if cond else ("done" if cond else "done"))
+    return a
 
 main()

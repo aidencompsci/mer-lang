@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+from typing import Any
 def __mylang_irem(a, b):
     """Nim-style irem: remainder with the sign of the dividend."""
     return a - __mylang_idiv(a, b) * b
@@ -11,12 +13,12 @@ def __mylang_idiv(a, b):
     return q
 
 
+@dataclass(slots=True)
 class User:
-    def __init__(self, id=None, name=None, age=None, email=None, friends=None, partner=None, idk=None):
-        self.id = id
-        self.name = name
-        self.age = age
-        self.email = email
-        self.friends = friends
-        self.partner = partner
-        self.idk = idk
+    id: Any = None
+    name: Any = None
+    age: Any = None
+    email: Any = None
+    friends: Any = None
+    partner: Any = None
+    idk: Any = None

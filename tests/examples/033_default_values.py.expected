@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+from typing import Any
 def __mylang_irem(a, b):
     """Nim-style irem: remainder with the sign of the dividend."""
     return a - __mylang_idiv(a, b) * b
@@ -14,17 +16,18 @@ def __mylang_idiv(a, b):
 def __mylang_block_1():
     return "10"
 _mylang_block_1 = __mylang_block_1
+@dataclass(slots=True)
 class Default:
-    def __init__(self, value=None, zerodefault=None, nonedefault=None):
-        self.value = value
-        self.zerodefault = zerodefault
-        self.nonedefault = nonedefault
+    value: Any = None
+    zerodefault: Any = None
+    nonedefault: Any = None
+    def __post_init__(self):
         if self.value is None:
             self.value = _mylang_block_1()
-def get_default(self, value=10, othervalue="10"):
-    pass
+    def get_default(self, value=10, othervalue="10"):
+        pass
 def main():
     default = Default()
-    return Default()
+    return default
 
 main()

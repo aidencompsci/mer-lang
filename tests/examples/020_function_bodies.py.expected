@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+from typing import Any
 def __mylang_irem(a, b):
     """Nim-style irem: remainder with the sign of the dividend."""
     return a - __mylang_idiv(a, b) * b
@@ -23,17 +25,17 @@ def other():
     return {"a": 1}
 def other():
     a = 1
-    return 1
+    return a
 def other():
     return []
 def other():
     return (a // b)
 def other():
     a.b += 5
-    return 5
+    return a.b
 def other():
     a.f().b += 5
-    return 5
+    return a.f().b
 def other():
     return a.f().b
 def other():

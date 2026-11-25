@@ -29,6 +29,7 @@ from src.ast_models import (
     InitializationParamNamed,
     MatchExpression,
     MatchExpressionCase,
+    RawTypeAnnotation,
     TypeAnnotation,
     TypeDefinition,
     TypeDefinitionAlias,
@@ -37,7 +38,14 @@ from src.ast_models import (
     VarDeclaration,
 )
 from src.ast_primitives import FcallIdent, Ident, StructInitIdent
-from src.codegen.context import ResolvedModule, Scope, Symbol, SymbolKind
+from src.codegen.context import (
+    MethodBinding,
+    ReceiverKind,
+    ResolvedModule,
+    Scope,
+    Symbol,
+    SymbolKind,
+)
 
 RESERVED_PREFIX = "__mylang_"
 
@@ -47,6 +55,7 @@ class _Acc:
     scopes: dict[int, Scope] = field(default_factory=dict)
     references: dict[int, Symbol] = field(default_factory=dict)
     definitions: dict[int, Symbol] = field(default_factory=dict)
+    methods: dict[int, Symbol] = field(default_factory=dict)
     errors: dict[int, str] = field(default_factory=dict)
     module: Scope = field(default_factory=Scope)
 
@@ -103,6 +112,45 @@ def resolve(module) -> ResolvedModule:
             }[type(item)]
             acc.bind(item.name, kind, acc.module, defining=item)
 
+    # --- method attachment: a module-level fn whose first arg is `self: T`
+    # is an instance method of T; `type: T` is a classmethod (the type
+    # conventions the corpus uses, cf. tests/examples/032_method_syntax) ---
+    for item in module.start:
+        if not isinstance(item, FunctionDefinition):
+            continue
+        if not (args := list(item.args.args)):
+            continue
+        first = args[0]
+        if first.name not in ("self", "type"):
+            continue
+        annot = first.type.annot
+        if not isinstance(annot, RawTypeAnnotation):
+            continue
+        fn_sym = acc.module.lookup(str(item.name))
+        type_name = str(annot.type)
+        if (type_sym := acc.module.lookup(type_name)) is not None:
+            # base case: receiver type defined in this module -> real method
+            kind = ReceiverKind.INSTANCE if str(first.name) == "self" else ReceiverKind.CLASS
+            fn_sym.method = MethodBinding(type_sym=type_sym, kind=kind, node=item)
+        else:
+            # alt case: receiver type external (builtin/imported/not defined
+            # here) -> no class we own to attach to. The fn stays a plain
+            # function but is renamed `T_fn`, and `recv.fn(args)` at call
+            # sites is sugar for `T_fn(recv, args)` (see
+            # _emit_chain_call in ast_models): users of the emitted Python
+            # get a callable function, not a failing attribute lookup.
+            kind = ReceiverKind.FREE
+            fn_sym.method = MethodBinding(
+                type_sym=None, kind=kind, type_name=type_name, node=item
+            )
+            fn_sym.py_name = f"{type_name}_{fn_sym.py_name}"
+        acc.methods[id(item)] = fn_sym
+        # record the def-name reference so FunctionDefinition.emit_code
+        # (ctx.mangled(item.name)) sees the possibly-renamed py_name —
+        # without this the def would emit the source name and the renamed
+        # call sites would reference a function that doesn't exist
+        acc.references[id(item.name)] = fn_sym
+
     for name, sym in list(acc.module.symbols.items()):
         if name.startswith(RESERVED_PREFIX):
             raise ValueError(
@@ -114,7 +162,7 @@ def resolve(module) -> ResolvedModule:
     for item in module.start:
         _walk_any(acc, item, acc.module)
 
-    return ResolvedModule(acc.scopes, acc.references, acc.definitions, acc.errors)
+    return ResolvedModule(acc.scopes, acc.references, acc.definitions, acc.methods, acc.errors)
 
 
 def _new_scope(acc: _Acc, node: object, parent: Scope) -> Scope:
@@ -215,8 +263,12 @@ def _walk_any(acc: _Acc, node, scope: Scope) -> None:
     # ---- no-name-lookup zones: attribute accesses in chains ----
     # A chain item after a dot is a property access, not a variable
     # reference; recording it as a lookup would produce bogus unbound errors
-    # for every field name.
+    # for every field name. The one exception: a *call* item's name may be
+    # one of this module's method-marked fns (the FREE case rewrites the
+    # call at emit), so calls that resolve are recorded (unresolved call
+    # names — external/builtin methods — stay silent, like annotations).
     if isinstance(node, (DotChainItem, AssignableChainItem)):
+        _walk_chain_item(acc, node, scope)
         return
 
     if isinstance(node, (InitializationParamNamed, TypeInitializationBodyProperty)):
@@ -319,6 +371,24 @@ def _walk_any(acc: _Acc, node, scope: Scope) -> None:
 
     for value in _child_values(node):
         _walk_any(acc, value, scope)
+
+
+def _walk_chain_item(acc: _Acc, chain_item, scope: Scope) -> None:
+    """Walk a DotChainItem / AssignableChainItem and its continuations.
+    Each link is an ident, a call, or a continuation pairing one with the
+    *next* link. Ident links are property accesses — never a lookup. Call
+    links record a reference when the name resolves to a module fn (method
+    sugar rewrites them at emit) and always walk the call args."""
+    item = chain_item.item
+    call = item if isinstance(item, FunctionCallExpression) else getattr(item, "call", None)
+    if isinstance(call, FunctionCallExpression):
+        if (sym := scope.lookup(str(call.name))) is not None:
+            acc.references[id(call.name)] = sym
+        for arg in call.args.args:
+            _walk_any(acc, arg, scope)
+    # continuations carry the next link; a bare ident/access link ends here
+    if (chain := getattr(item, "chain", None)) is not None:
+        _walk_chain_item(acc, chain.item, scope)
 
 
 def _declare_idents(acc: _Acc, pattern: DestructuringPattern, scope: Scope) -> None:

@@ -21,6 +21,32 @@ class Symbol:
     scope: "Scope"
     node: Ast          # the defining node
     py_name: str       # emitted (mangled) name
+    # set by the resolver on a function whose first arg is `self: T` /
+    # `type: T` (see MethodBinding); None on every other symbol
+    method: "MethodBinding | None" = None
+
+
+@dataclass
+class MethodBinding:
+    """Marks a module-level fn as a method of its first arg's annotated
+    type. Two cases:
+
+    - base: the receiver type is defined in this module (type_sym is set,
+      kind INSTANCE/CLASS) -> the fn is attached to the emitted class after
+      every definition and becomes a real method (`User().get_age()` works
+      for Python users).
+    - alt: the receiver type is builtin/imported/otherwise not defined here
+      (type_sym is None, kind FREE) -> there is no class we own to attach
+      to, so the fn stays a plain function but the resolver renames it
+      `T_fn` (type_name records the source spelling of T), and
+      `recv.fn(args)` at call sites is sugar for `T_fn(recv, args)`."""
+
+    type_sym: "Symbol | None"
+    kind: "ReceiverKind"
+    type_name: str = ""
+    # the FunctionDefinition itself, so the receiver type's emit_code can
+    # nest the def in its class body (base case)
+    node: Ast | None = None
 
 
 @dataclass
@@ -47,9 +73,21 @@ class ResolvedModule:
     scopes: Mapping[int, Scope]        # id(node introducing a scope) -> Scope
     references: Mapping[int, Symbol]   # id(Ident/FcallIdent/StructInitIdent) -> Symbol
     definitions: Mapping[int, Symbol]  # id(defining node) -> Symbol
+    # every method-marked function symbol, in module order — Start.emit_code
+    # uses this to emit the attachment lines after all definitions
+    methods: Mapping[int, Symbol]
     # id(unresolved name node) -> message; non-fatal by design: the corpus
     # freely references undefined names, so resolve records and continues
     errors: Mapping[int, str]
+
+
+class ReceiverKind(Enum):
+    INSTANCE = "instance"  # first arg `self: T`
+    CLASS = "class"        # first arg `type: T`
+    FREE = "free"          # first arg `self`/`type`-conventionally a receiver,
+                           # but the annotated type is not defined in this
+                           # module: the fn stays a plain function (the `alt`
+                           # case; `recv.fn(args)` is sugar)
 
 
 @dataclass
@@ -157,9 +195,15 @@ def hoist_stmt(ctx: EmitContext, node: Ast) -> str:
     name = ctx.block_name()
     header = f"def {name}():"
     rel = ctx.relative()
+    # defs already pending in the buffer belong to the *enclosing* emission
+    # (e.g. a sibling ternary branch) and must flush at the outer site;
+    # only defs registered while emitting this block's body nest inside it
+    pending = list(ctx.hoisted)
+    ctx.hoisted.clear()
     stmt_lines, value = node.emit_stmt(rel)  # pyright: ignore[reportAttributeAccessIssue]
-    body_lines = list(stmt_lines)
-    body_lines += ctx.take_hoisted(0)
+    inner = ctx.take_hoisted(0)
+    ctx.hoisted.extend(pending)
+    body_lines = list(stmt_lines) + inner
     if value is not None:
         body_lines.append(f"return {value}")
     if not body_lines:

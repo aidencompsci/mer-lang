@@ -17,7 +17,13 @@ from src.ast_primitives import (
     String,
     StructInitIdent,
 )
-from src.codegen.context import EmitContext, emit_block_stmts, hoist_stmt
+from src.codegen.context import (
+    EmitContext,
+    ReceiverKind,
+    SymbolKind,
+    emit_block_stmts,
+    hoist_stmt,
+)
 
 
 @dataclass
@@ -31,8 +37,43 @@ class Start(at, al, EmitsCode):
 
         lines: list[str] = [PREAMBLE.rstrip(), "", ""]
         for item in self.start:
+            if (
+                isinstance(item, FunctionDefinition)
+                and (sym := ctx.resolved.methods.get(id(item))) is not None
+                and (binding := sym.method) is not None
+                and binding.type_sym is not None
+                and binding.type_sym.kind
+                in (SymbolKind.TYPE, SymbolKind.TYPE_TAG)
+            ):
+                # methods on a class-defining type (TypeDefinition /
+                # TypeDefinitionTag) emit nested in that type's class body
+                # (see their emit_code), not as module-level defs. FREE
+                # methods (alt case) and alias receivers stay here: FREE as
+                # plain renamed functions, alias receivers because their
+                # post-hoc attach line below references the fn by name.
+                continue
             lines.append(item.emit_code(ctx))
             lines += ctx.take_hoisted(0)
+        # method attachment for alias receivers only: a `type X SomeType`
+        # alias emits a plain assignment with no class body to nest a def
+        # into, so its methods attach after every definition instead
+        # (ordinary assignment is enough for instance methods; classmethods
+        # need the wrapper). TypeDefinition/TypeDefinitionTag receivers
+        # nested their methods at class emission and are skipped here.
+        for item in self.start:
+            if isinstance(item, FunctionDefinition) and id(item) in ctx.resolved.methods:
+                sym = ctx.resolved.methods[id(item)]
+                binding = sym.method
+                if binding.kind is ReceiverKind.FREE:
+                    continue
+                if binding.type_sym.kind is not SymbolKind.TYPE_ALIAS:
+                    continue
+                fname = sym.py_name
+                tname = binding.type_sym.py_name
+                if binding.kind is ReceiverKind.CLASS:
+                    lines.append(f"{tname}.{fname} = classmethod({fname})")
+                else:
+                    lines.append(f"{tname}.{fname} = {fname}")
         # entry point: a `main` function, if defined, runs on import
         if any(
             isinstance(item, FunctionDefinition) and str(item.name) == "main"
@@ -118,33 +159,52 @@ class DotChainExpression(at, EmitsCode):
     chain: DotChain
 
     def emit_code(self, ctx: EmitContext) -> str:
-        return _dot_join(self.start.emit_code(ctx), _emit_chain(ctx, self.chain))
+        left = self.start.emit_code(ctx)
+        # `1.a` would lex as a malformed float in Python: parenthesize a
+        # numeric left value once, up front, so every later link — including
+        # FREE-method sugar that embeds the left value inside a call — is a
+        # valid standalone expression
+        if left[-1:].isdigit():
+            left = f"({left})"
+        return _emit_chain(ctx, left, self.chain)
 
 
-def _emit_chain(ctx: EmitContext, chain: DotChain) -> str:
+def _emit_chain(ctx: EmitContext, recv: str, chain: DotChain) -> str:
     """Flatten a DotChain onto its left value. Each chain link is `.` or
     `?` followed by an item; the item is either a direct access/call or a
     continuation node that pairs the access/call with the *next* chain
     link. The `?` optional-call marker is dropped (a v1 approximation: v1
-    has no maybe-values, so `?` cannot propagate; see docs/plans/codegen.md)."""
+    has no maybe-values, so `?` cannot propagate; see docs/plans/codegen.md).
+
+    `recv` is the *emitted* left value so far, updated at every link: a
+    call item that resolves to a function marked FREE (the alt method
+    case: `self: ExternalType`, no class in this module to attach to) is
+    sugar for calling that function with recv as the first argument, so
+    recv is embedded in the call, never re-emitted (single evaluation)."""
     item = chain.item.item
     if isinstance(item, DotChainIdentContinuation):
-        return f".{item.ident.emit_code(ctx)}{_emit_chain(ctx, item.chain)}"
+        return _emit_chain(ctx, f"{recv}.{item.ident.emit_code(ctx)}", item.chain)
     if isinstance(item, DotChainCallContinuation):
-        return f".{item.call.emit_code(ctx)}{_emit_chain(ctx, item.chain)}"
+        return _emit_chain(ctx, _emit_chain_call(ctx, recv, item.call), item.chain)
     if isinstance(item, FunctionCallExpression):
         # bare call in chain position: called on the left value, e.g.
         # `xs?join(", ")` -> xs.join(", ")
-        return f".{item.emit_code(ctx)}"
-    return f".{item.emit_code(ctx)}"
+        return _emit_chain_call(ctx, recv, item)
+    return f"{recv}.{item.emit_code(ctx)}"
 
 
-def _dot_join(left: str, right_chain: str) -> str:
-    """`left . right`, parenthesizing numeric left values: `1.a` is a
-    float literal in Python, `(1).a` or `1 .a` is attribute access."""
-    if left[-1:].isdigit():
-        return f"({left}){right_chain}"
-    return f"{left}{right_chain}"
+def _emit_chain_call(ctx: EmitContext, recv: str, call: FunctionCallExpression) -> str:
+    """Emit the full value of `recv.name(args)`. If `name` resolves to a
+    function marked FREE (a plain function whose first arg is the receiver
+    by the `self: T` / `type: T` convention, T not defined in this module),
+    the method syntax is sugar: emit `name(recv, args)` — the resolver
+    already renamed the fn to `T_name`, so users of the emitted Python see
+    a normal call instead of a failing attribute lookup."""
+    sym = ctx.resolved.references.get(id(call.name))
+    if sym is not None and sym.method is not None and sym.method.kind is ReceiverKind.FREE:
+        args = call.args.emit_code(ctx)
+        return f"{sym.py_name}({recv}{', ' if args else ''}{args})"
+    return f"{recv}.{call.emit_code(ctx)}"
 
 
 @dataclass
@@ -288,11 +348,15 @@ class VarDeclaration(at, EmitsCode):
         return hoist_stmt(ctx, self)
 
     def emit_stmt(self, ctx: EmitContext) -> tuple[list[str], str | None]:
+        # the value of a declaration is the bound target(s) — never re-emit
+        # the RHS: side effects would run twice and `return let x = f()`
+        # would return a second, potentially different call result
         rhs = self.expr.emit_code(ctx)
         idents = list(self.idents.patterns)
         pad = "    " * ctx.indent
         if len(idents) == 1:
-            return [f"{pad}{ctx.mangled(idents[0])} = {rhs}"], rhs
+            target = ctx.mangled(idents[0])
+            return [f"{pad}{target} = {rhs}"], target
         targets = ", ".join(ctx.mangled(i) for i in idents)
         return [f"{pad}{targets} = {rhs}"], f"({targets})"
 
@@ -370,20 +434,22 @@ class VarAssignment(at, EmitsCode):
         return hoist_stmt(ctx, self)
 
     def emit_stmt(self, ctx: EmitContext) -> tuple[list[str], str | None]:
+        # the value of an assignment is the assigned target, not a re-emission
+        # of the RHS (double evaluation); see VarDeclaration.emit_stmt
         pad = "    " * ctx.indent
         target = self.assign_to.emit_code(ctx)
         rhs = self.expr.emit_code(ctx)
         if self.assign_operator == "%%=":
             # no Python compound form: expand to the irem helper
             # (accepted v1 trade-off: the target chain evaluates twice)
-            return [f"{pad}{target} = __mylang_irem({target}, {rhs})"], rhs
+            return [f"{pad}{target} = __mylang_irem({target}, {rhs})"], target
         if self.assign_operator in ("and=", "or="):
             # Python has no compound logical assignment pre-3.10-style; the
             # walrus-free expansion is fine (target evaluates twice, v1)
             py_op = "and" if self.assign_operator == "and=" else "or"
-            return [f"{pad}{target} = ({target} {py_op} {rhs})"], rhs
+            return [f"{pad}{target} = ({target} {py_op} {rhs})"], target
         op = ctx.operator_table.get(self.assign_operator, self.assign_operator)
-        return [f"{pad}{target} {op} {rhs}"], rhs
+        return [f"{pad}{target} {op} {rhs}"], target
 
 
 """
@@ -428,6 +494,45 @@ class TypeDefinitionBody(at, al, EmitsCode):
 
     def emit_code(self, ctx: EmitContext) -> str:
         return ""
+
+
+def _emit_nested_methods(ctx: EmitContext, type_sym) -> list[str]:
+    """Emit every base-case method bound to `type_sym` as a def nested in the
+    class body the caller is building (one indent deeper than ctx): a real
+    method on the generated class, so users of the emitted Python see
+    `def get_age(self):` inside `class User:` rather than a post-hoc
+    `User.get_age = get_age` assignment line. Classmethods get the
+    decorator; FREE methods never reach here (their type_sym is None)."""
+    if type_sym is None:
+        return []
+    pad = "    " * (ctx.indent + 1)
+    inner = ctx.indented()
+    lines: list[str] = []
+    for sym in ctx.resolved.methods.values():
+        binding = sym.method
+        if binding is None or binding.type_sym is not type_sym:
+            continue
+        # defs already pending in the buffer belong to the enclosing
+        # emission and must not nest inside this method (same pending-
+        # isolation as hoist_stmt)
+        pending = list(ctx.hoisted)
+        ctx.hoisted.clear()
+        if binding.kind is ReceiverKind.CLASS:
+            lines.append(f"{pad}@classmethod")
+        code = binding.node.emit_code(inner)
+        # block defs the method body hoisted flush at module level (Start's
+        # per-item take), but their calls are textually inside the class
+        # body, where Python private-mangles __-prefixed names — route the
+        # calls through single-underscore aliases defined alongside each
+        # block (same trick as defaulted type properties)
+        for block in ctx.hoisted:
+            block_name = block[0].removeprefix("def ").removesuffix("():")
+            alias = "_" + block_name.lstrip("_")
+            code = code.replace(f"{block_name}(", f"{alias}(")
+            block.append(f"{alias} = {block_name}")
+        ctx.hoisted[:0] = pending
+        lines.append(code)
+    return lines
 
 
 @dataclass
@@ -489,18 +594,28 @@ class TypeDefinition(at, EmitsCode):
         # every parameter defaults to None: v1 does not enforce
         # requiredness (User{} with missing fields compiles and runs; the
         # resolver will catch this once type checking exists)
-        for a in arg_names:
-            params += f", {a}=None"
-        lines = hoisted + [f"{pad}class {name}:"]
+        lines = hoisted + [f"{pad}@dataclass(slots=True)", f"{pad}class {name}:"]
         body_pad = pad + "    "
-        lines.append(f"{body_pad}def __init__(self{params}):")
         for a in arg_names:
-            lines.append(f"{body_pad}    self.{a} = {a}")
-        for a, default in defaults.items():
-            lines.append(f"{body_pad}    if self.{a} is None:")
-            lines.append(f"{body_pad}        self.{a} = {default}")
-        if not arg_names:
-            lines.append(f"{body_pad}    pass")
+            lines.append(f"{body_pad}{a}: Any = None")
+        if defaults:
+            # defaults apply in __post_init__ (a dunder, so class-body name
+            # mangling never touches the block alias it may call): the
+            # signature stays uniform (`field = None`) and v1 cannot express
+            # an explicit None to override a default (mylang has no null)
+            lines.append(f"{body_pad}def __post_init__(self):")
+            for a, default in defaults.items():
+                lines.append(f"{body_pad}    if self.{a} is None:")
+                lines.append(f"{body_pad}        self.{a} = {default}")
+        # base-case methods nest as real defs in the class body (the
+        # resolver bound them to this type's symbol); with methods present
+        # the body is never empty, so `pass` is only for the empty case.
+        # definitions is keyed by the *name* node (see _Acc.bind).
+        type_sym = ctx.resolved.definitions.get(id(self.name))
+        method_lines = _emit_nested_methods(ctx, type_sym)
+        if not arg_names and not defaults and not method_lines:
+            lines.append(f"{body_pad}pass")
+        lines += method_lines
         return "\n".join(lines)
 
 
@@ -616,6 +731,16 @@ class TypeDefinitionTag(at, EmitsCode):
                     lines.append(f"{pad}        self.{f} = {f}")
             else:
                 lines.append(f"{pad}    pass")
+        # base-case methods nest in the tag base class; variants inherit
+        # them (definitions is keyed by the name node, see _Acc.bind)
+        type_sym = ctx.resolved.definitions.get(id(self.name))
+        method_lines = _emit_nested_methods(ctx, type_sym)
+        # the base class body is `class X: pass` above — replace the pass
+        # with the method defs
+        if method_lines:
+            if lines[1] == f"{pad}    pass":
+                lines.pop(1)
+            lines[1:1] = method_lines
         return "\n".join(lines)
 
 

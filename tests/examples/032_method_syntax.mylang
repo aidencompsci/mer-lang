@@ -6,6 +6,8 @@ fn new(type: User, age: int): User{age}
 
 fn main() {
     let user = User.new(10)
+    print(user)
     let age = user.get_age()
+    print(age)
 
 }

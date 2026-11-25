@@ -1,0 +1,29 @@
+from dataclasses import dataclass
+from typing import Any
+def __mylang_irem(a, b):
+    """Nim-style irem: remainder with the sign of the dividend."""
+    return a - __mylang_idiv(a, b) * b
+
+
+def __mylang_idiv(a, b):
+    """Nim-style idiv: integer division truncating toward zero."""
+    q = a // b
+    if q < 0 and q * b != a:
+        q += 1
+    return q
+
+
+def int_double(self):
+    return (self * 2)
+def string_add_prefix(self, prefix):
+    return (prefix + self)
+def Any_debug(self):
+    (print(self))
+    return self
+def main():
+    (print(int_double((5))))
+    (Any_debug(int_double((10))))
+    (print(string_add_prefix("world", "hello ")))
+    return Any_debug(string_add_prefix("mode", "big "))
+
+main()

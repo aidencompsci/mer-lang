@@ -44,4 +44,6 @@ def __mylang_idiv(a, b):
     return q
 '''
 
-PREAMBLE: Final[str] = OPERATOR_HELPERS
+PREAMBLE: Final[str] = (
+    "from dataclasses import dataclass\nfrom typing import Any\n" + OPERATOR_HELPERS
+)
