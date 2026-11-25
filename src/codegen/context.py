@@ -2,8 +2,12 @@ from dataclasses import dataclass, field
 from enum import Enum
 from keyword import iskeyword
 from collections.abc import Mapping
+from typing import TYPE_CHECKING
 
 from lark.ast_utils import Ast
+
+if TYPE_CHECKING:
+    from src.codegen.types import TypeExpr
 
 
 class SymbolKind(Enum):
@@ -24,6 +28,11 @@ class Symbol:
     # set by the resolver on a function whose first arg is `self: T` /
     # `type: T` (see MethodBinding); None on every other symbol
     method: "MethodBinding | None" = None
+    # set by the inference pass (src/codegen/infer.py): the symbol's
+    # declared or inferred type; None until inference runs. A string
+    # annotation because types.py imports this module for Symbol — the
+    # name resolves only under TYPE_CHECKING below.
+    type_: "TypeExpr | None" = None
 
 
 @dataclass

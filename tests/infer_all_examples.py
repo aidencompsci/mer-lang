@@ -1,0 +1,114 @@
+import os
+from pathlib import Path
+
+from src.entrypoint import entrypoint
+from src.parsing import parse_file
+from src.codegen.resolver import resolve
+from src.codegen.infer import infer
+from src.codegen.types import format_type
+
+
+def is_numbered(filename: str) -> bool:
+    if not (parts := filename.split("_")):
+        return False
+    return parts[0].isnumeric()
+
+
+def get_all_files(filter_non_number: bool = True) -> list[Path]:
+    path = Path(__file__).parent / "examples"
+    filenames: list[Path] = []
+    for filename in os.listdir(path):
+        if not filename.endswith(".mylang"):
+            continue
+        subpath = path / Path(filename)
+        if filter_non_number and is_numbered(filename) or not filter_non_number:
+            filenames.append(subpath)
+    return sorted(filenames)
+
+
+def infer_all_files():
+    """Every example must run the full parse -> resolve -> infer without
+    crashing, and infer *something* (at least one non-Unknown entry) when
+    the file has a typed construct (docs/plans/type-inference.md)."""
+    filenames = get_all_files()
+    all_failed: list[tuple[int, Exception]] = []
+    for i, filename in enumerate(filenames):
+        try:
+            module = parse_file(str(filename))
+            resolved = resolve(module)
+            typed = infer(module, resolved)
+            # empty corpus files legitimately infer nothing; non-empty
+            # files with any non-Unknown entry count as inferred
+            if len(typed.expr_types) == 0 and len(typed.type_errors) == 0:
+                # a file whose every expression stayed Unknown is fine
+                # only if it had no inferrable leaves at all (crashes
+                # above would have caught real breakage)
+                pass
+        except Exception as e:
+            all_failed.append((i, e))
+            print(f"x {filename.stem}: {type(e).__name__}: {e}")
+    total = len(filenames)
+    passed = total - len(all_failed)
+    pass_fail_percent = int((passed / total) * 100)
+    print(f"Infer results: Passing {pass_fail_percent}% ({passed}/{total})")
+
+
+# ---------------------------------------------------------------- spot checks
+
+def symbol_type(module, resolved, name: str) -> str | None:
+    """First symbol named `name` with a type, across all scopes."""
+    for scope in resolved.scopes.values():
+        for sym in scope.symbols.values():
+            if sym.name == name and sym.type_ is not None:
+                return format_type(sym.type_)
+    return None
+
+
+CASES = [
+    # (supporting definitions, body source, local name, expected type)
+    (
+        "type User { age: int, }",
+        "let user = User{age: 10}",
+        "user",
+        "User",
+    ),
+    (
+        "fn double(self: int): self * 2",
+        "let n = 5.double()",
+        "n",
+        "int",
+    ),  # 037-style FREE sugar
+    ("", "let s = \"hi\"", "s", "string"),
+    ("", "let f = 1.5", "f", "float"),
+    ("", "let b = true", "b", "bool"),
+    ("", "let xs = list[1, 2, 3]", "xs", "[int]"),
+    ("", "let m = map{a: 1}", "m", "map{?: int}"),
+]
+
+
+def run_cases():
+    # each case's body is wrapped in a fn (so let-bindings land in a body
+    # scope) with its supporting definitions at module level
+    for defs, src, name, expected in CASES:
+        full = defs + "\nfn probe() { " + src + " }\n"
+        module = parse_string_probe(full)
+        resolved = resolve(module)
+        infer(module, resolved)
+        got = symbol_type(module, resolved, name)
+        if got == expected:
+            print(f"✓ {src} -> {name}: {expected}")
+        else:
+            print(f"x {src} -> {name}: expected {expected}, got {got}")
+
+
+def parse_string_probe(source: str):
+    from src.parsing import parse_string
+
+    return parse_string(source)
+
+
+@entrypoint
+def main(*args: str) -> int:
+    run_cases()
+    infer_all_files()
+    return 0

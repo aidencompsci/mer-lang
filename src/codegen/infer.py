@@ -1,0 +1,588 @@
+"""infer(Start, ResolvedModule) -> TypedModule: one typed bottom-up walk
+over the *pre-desugar* tree, answering "what type is this expression /
+this local?" (docs/plans/type-inference.md).
+
+Pipeline position — parallel to compile, never inside it:
+
+    LSP:     Start ──resolve──▶ ResolvedModule ──infer──▶ TypedModule
+    compile: Start ──resolve──▶ ResolvedModule ──desugar──▶ Start' ──emit──▶ Python
+
+Side-map pass, the house pattern: AST nodes are never mutated; the only
+state touched is `Symbol.type_` (symbols are resolver-set state, not
+grammar). `expr_types` is keyed by id(expression node) — valid only for
+the exact tree walked, the same lifetime rule as the resolver's maps.
+
+Scope note: name lookups go through the resolver's precomputed
+`references` / `definitions` maps (already scope-correct), so unlike the
+resolver this walk threads no scope. The one live-scope use is
+annotation -> type conversion, where module scope suffices: only
+module-level type names are resolvable in v1 (generic type params bind
+as LOCALs and stay Unknown — decision #3).
+
+Partial by design (decision #2): Unknown is a first-class result. The
+corpus freely uses undefined names and annotation-less functions; a walk
+that crashed on either would light up every example file.
+"""
+
+from dataclasses import dataclass, field
+from collections.abc import Mapping
+
+from src.ast_models import (
+    DotChainCallContinuation,
+    DotChainExpression,
+    DotChainIdentContinuation,
+    ElseExpression,
+    Expression,
+    ExpressionBodyBlock,
+    ForExpression,
+    FunctionCallExpression,
+    FunctionCallNamedArg,
+    FunctionDefinition,
+    IfExpression,
+    InitializationParamNamed,
+    InfixLogicalOperator,
+    InfixOperatorExpression,
+    ListLiteralExpression,
+    ListTypeAnnotation,
+    MapLiteralExpression,
+    MapTypeAnnotation,
+    MatchExpression,
+    ParenExpression,
+    PrefixLogicalOperator,
+    Primitives,
+    RawTypeAnnotation,
+    SetLiteralExpression,
+    SetTypeAnnotation,
+    TupleTypeAnnotation,
+    TypeAnnotation,
+    TypeAnnotationError,
+    TypeDefinition,
+    TypeDefinitionAlias,
+    TypeDefinitionTag,
+    TypeInitializationExpression,
+    FunctionTypeAnnotation,
+    TypeTagAnnotation,
+    TypeTypeAnnotation,
+    VarAssignment,
+    VarDeclaration,
+    WrappedExpression,
+)
+from src.ast_primitives import Bool, FcallIdent, Float, Ident, Int, String, StructInitIdent
+from src.codegen.context import ResolvedModule, Scope, Symbol, SymbolKind
+from src.codegen.types import (
+    PRIMITIVES,
+    UNKNOWN,
+    Unknown,
+    FuncType,
+    ListType,
+    MapType,
+    MaybeType,
+    Primitive,
+    SetType,
+    TupleType,
+    TypeExpr,
+    TypeRef,
+    join,
+)
+
+COMPARISON_OPS = {"==", "!=", "<", "<=", ">", ">="}
+TYPE_KINDS = (SymbolKind.TYPE, SymbolKind.TYPE_TAG, SymbolKind.TYPE_ALIAS)
+
+
+@dataclass(frozen=True)
+class TypedModule:
+    resolved: ResolvedModule            # carried through; the LSP wants both
+    expr_types: Mapping[int, TypeExpr]  # id(expression node) -> TypeExpr
+    # id(node) -> message; recorded from day one but published to LSP only
+    # behind a flag (decision #6) — corpus noise makes on-by-default wrong
+    type_errors: Mapping[int, str]
+
+
+@dataclass
+class _Acc:
+    resolved: ResolvedModule
+    module_scope: Scope
+    expr_types: dict[int, TypeExpr] = field(default_factory=dict)
+    type_errors: dict[int, str] = field(default_factory=dict)
+    # id(type symbol) -> definition node (TypeDefinition / ...Alias); a
+    # Symbol's own `node` is the *name* node (resolver _Acc.bind), so
+    # member lookup needs this map to reach the body
+    def_nodes: dict[int, object] = field(default_factory=dict)
+    # id(type symbol) -> {field name: TypeExpr} from the definition's
+    # property annotations; type-definition fields have no symbols of
+    # their own (the resolver never binds them), so field types live here
+    field_types: dict[int, dict[str, TypeExpr]] = field(default_factory=dict)
+    # tag variant name -> tag symbol: `Some{...}` (variant of a tag) has
+    # the tag base's type, but variants are not bound as symbols either
+    variant_tags: dict[str, Symbol] = field(default_factory=dict)
+
+    def typed(self, node, t: TypeExpr) -> TypeExpr:
+        self.expr_types[id(node)] = t
+        return t
+
+    def reference(self, name_node) -> Symbol | None:
+        return self.resolved.references.get(id(name_node))
+
+    def definition(self, name_node) -> Symbol | None:
+        return self.resolved.definitions.get(id(name_node))
+
+    def err(self, node, message: str) -> None:
+        self.type_errors[id(node)] = message
+
+
+# ------------------------------------------------------- annotations -> types
+
+def annotation_to_type(acc: _Acc, ann) -> TypeExpr:
+    """The bridge from parsed annotations to the TypeExpr model. The
+    resolver already walked these nodes for shape; this reads them for
+    truth. Unresolved names are Unknown, never errors — the resolver's
+    existing stance (`_walk_type_annotation`: checked for shape, not
+    truth)."""
+    if ann is None:
+        return UNKNOWN
+    if isinstance(ann, TypeAnnotation):
+        inner = annotation_to_type(acc, ann.annot)
+        if ann.maybe is not None and ann.maybe.may is not None:
+            err = None
+            if ann.maybe.may.error is not None:
+                err = annotation_to_type(acc, ann.maybe.may.error.error)
+            return MaybeType(inner, err)
+        return inner
+    if isinstance(ann, RawTypeAnnotation):
+        return _name_to_type(acc, ann.type)
+    if isinstance(ann, (Ident, FcallIdent, StructInitIdent)):
+        return _name_to_type(acc, ann)
+    if isinstance(ann, ListTypeAnnotation):
+        return ListType(annotation_to_type(acc, ann.list_type))
+    if isinstance(ann, SetTypeAnnotation):
+        return SetType(annotation_to_type(acc, ann.set_type))
+    if isinstance(ann, MapTypeAnnotation):
+        return MapType(
+            annotation_to_type(acc, ann.key_type),
+            annotation_to_type(acc, ann.value_type),
+        )
+    if isinstance(ann, TupleTypeAnnotation):
+        return TupleType(tuple(annotation_to_type(acc, t) for t in ann.types))
+    if isinstance(ann, FunctionTypeAnnotation):
+        return FuncType(
+            tuple(annotation_to_type(acc, t) for t in ann.types.types),
+            annotation_to_type(acc, ann.returns.type),
+        )
+    if isinstance(ann, (TypeTypeAnnotation, TypeTagAnnotation)):
+        # type-of-type and tag annotations are structural declarations;
+        # Unknown in v1 (generics parsed, not substituted — decision #3)
+        return UNKNOWN
+    if isinstance(ann, TypeAnnotationError):
+        return annotation_to_type(acc, ann.error)
+    # anything else (property keys in tag bodies, plain leaves): Unknown
+    return UNKNOWN
+
+
+def _name_to_type(acc: _Acc, name_node) -> TypeExpr:
+    name = str(name_node)
+    if name in PRIMITIVES:
+        return Primitive(name)
+    if (sym := acc.module_scope.lookup(name)) is not None and sym.kind in TYPE_KINDS:
+        return TypeRef(sym)
+    return UNKNOWN
+
+
+# --------------------------------------------------------------- signatures
+
+def _fn_signature(acc: _Acc, fn: FunctionDefinition) -> FuncType:
+    """Declared signature — annotations only, never a look at the body.
+    Computing this in a module pre-pass (before any body is walked) is
+    what breaks return-type cycles: a self-recursive fn's signature comes
+    from its annotations, not from inferring its own body."""
+    params = tuple(annotation_to_type(acc, a.type) for a in fn.args.args)
+    ret = annotation_to_type(acc, fn.returns.type) if fn.returns.type is not None else UNKNOWN
+    return FuncType(params, ret)
+
+
+def _collect_type_definition(acc: _Acc, node) -> None:
+    """Pre-pass over a type definition: record the definition node and
+    its fields' annotation types for later member lookup. Tag variants
+    map to the tag base's symbol (variant init `Some{...}` has type
+    Option, how match-lowering discriminates)."""
+    sym = acc.definition(node.name)
+    if sym is None:
+        return
+    acc.def_nodes[id(sym)] = node
+    if isinstance(node, TypeDefinition):
+        fields: dict[str, TypeExpr] = {}
+        for prop in node.body.properties:
+            fields[str(prop.name)] = annotation_to_type(acc, prop.type)
+        acc.field_types[id(sym)] = fields
+    elif isinstance(node, TypeDefinitionTag):
+        for variant in node.body.properties:
+            acc.variant_tags[str(variant.ident)] = sym
+    elif isinstance(node, TypeDefinitionAlias):
+        pass  # the alias's target is computed on demand in _alias_target
+
+
+def _alias_target(acc: _Acc, alias_sym: Symbol) -> TypeExpr:
+    node = acc.def_nodes.get(id(alias_sym))
+    if isinstance(node, TypeDefinitionAlias):
+        return annotation_to_type(acc, node.aliasing_type)
+    return UNKNOWN
+
+
+# ------------------------------------------------------------------- the walk
+
+def infer(module, resolved: ResolvedModule) -> TypedModule:
+    module_scope = next(
+        (s for s in resolved.scopes.values() if s.parent is None), Scope()
+    )
+    acc = _Acc(resolved=resolved, module_scope=module_scope)
+
+    # --- signature pre-pass: declared types before any body is walked ---
+    for item in module.start:
+        if isinstance(item, FunctionDefinition):
+            if (fn_sym := acc.definition(item.name)) is not None:
+                fn_sym.type_ = _fn_signature(acc, item)
+        else:
+            _collect_type_definition(acc, item)
+
+    for item in module.start:
+        if isinstance(item, FunctionDefinition):
+            _infer_function(acc, item)
+
+    return TypedModule(acc.resolved, acc.expr_types, acc.type_errors)
+
+
+def _infer_function(acc: _Acc, fn: FunctionDefinition) -> None:
+    # arg symbols were bound by the resolver; type them from their
+    # annotations (an arg referenced before its annotation-converted type
+    # is set can't happen — args are typed before the body walk below)
+    for arg in fn.args.args:
+        if (sym := acc.definition(arg.name)) is not None:
+            sym.type_ = annotation_to_type(acc, arg.type)
+        if arg.default_value is not None:
+            _infer_expr(acc, arg.default_value.expr)
+    body = fn.body.body
+    if isinstance(body, ExpressionBodyBlock):
+        if body.exprs:
+            for e in body.exprs:
+                _infer_expr(acc, e)
+            body_t = acc.expr_types.get(id(body.exprs[-1]), UNKNOWN)
+        else:
+            body_t = UNKNOWN
+    else:
+        body_t = _type_of_child(acc, body.exprs)
+    # an annotation-less return is refined from the body's last expression
+    # (the corpus never annotates returns; without this, every call to a
+    # corpus fn would be Unknown). Functions are walked in module order,
+    # so a call to an earlier-defined fn sees the refined signature; a
+    # forward call sees the declared one — partial by design.
+    if (fn_sym := acc.definition(fn.name)) is not None and isinstance(fn_sym.type_, FuncType):
+        if isinstance(fn_sym.type_.ret, Unknown) and not isinstance(body_t, Unknown):
+            fn_sym.type_ = FuncType(fn_sym.type_.params, body_t)
+
+
+def _infer_expr(acc: _Acc, node) -> None:
+    """Infer and record the type of one expression node. The result lands
+    in acc.expr_types[id(node)]; the walk is bottom-up (children first,
+    then the node) because every construct's type depends only on its
+    children plus *declared* — never inferred — function signatures."""
+    if node is None:
+        return
+    acc.typed(node, _type_of(acc, node))
+
+
+def _type_of_child(acc: _Acc, child) -> TypeExpr:
+    _infer_expr(acc, child)
+    return acc.expr_types.get(id(child), UNKNOWN)
+
+
+# ------------------------------------------------------------- expressions
+
+def _type_of(acc: _Acc, node) -> TypeExpr:
+    # -- leaves -------------------------------------------------------------
+    if isinstance(node, (Int, Float)):
+        return Primitive("int" if isinstance(node, Int) else "float")
+    if isinstance(node, String):
+        return Primitive("string")
+    if isinstance(node, Bool):
+        return Primitive("bool")
+    if isinstance(node, Ident):
+        if (sym := acc.reference(node)) is None:
+            return UNKNOWN
+        if sym.kind in TYPE_KINDS:
+            # a type name in value position (constructor / classmethod
+            # receiver): its "value" is the type itself
+            return TypeRef(sym)
+        return sym.type_ if sym.type_ is not None else UNKNOWN
+
+    # -- wrappers: the inner expression's type -------------------------------
+    if isinstance(node, (Primitives, Expression, ParenExpression, WrappedExpression)):
+        inner = node.expr
+        return _type_of_child(acc, inner)
+
+    # -- bindings -------------------------------------------------------------
+    if isinstance(node, VarDeclaration):
+        rhs_t = _type_of_child(acc, node.expr)
+        _bind_idents(acc, node, rhs_t)
+        return rhs_t
+    if isinstance(node, VarAssignment):
+        # target keeps its existing type; the expression's value type is
+        # the RHS's. A bare-ident target that resolves takes the RHS type
+        # (the corpus's same-name rebind habit); dotted targets are
+        # member writes, typed by their receiver, not the RHS. An Unknown
+        # RHS erases nothing — symbols keep their last known type.
+        rhs_t = _type_of_child(acc, node.expr)
+        target = node.assign_to.expr  # AssignableExpression -> Ident | AssignableDotted
+        if isinstance(target, Ident) and not isinstance(rhs_t, Unknown):
+            if (sym := acc.reference(target)) is not None:
+                sym.type_ = rhs_t
+        return rhs_t
+
+    # -- calls ------------------------------------------------------------------
+    if isinstance(node, FunctionCallExpression):
+        return _type_of_call(acc, node)
+    if isinstance(node, TypeInitializationExpression):
+        return _type_of_struct_init(acc, node)
+
+    # -- dot chains -----------------------------------------------------------
+    if isinstance(node, DotChainExpression):
+        return _infer_chain(acc, node)
+
+    # -- operators ---------------------------------------------------------------
+    if isinstance(node, InfixOperatorExpression):
+        return _type_of_infix(acc, node)
+    if isinstance(node, InfixLogicalOperator):
+        _type_of_child(acc, node.left_hand)
+        _type_of_child(acc, node.right_hand)
+        return Primitive("bool")
+    if isinstance(node, PrefixLogicalOperator):
+        _type_of_child(acc, node.expr)
+        return Primitive("bool")
+
+    # -- containers ------------------------------------------------------------
+    if isinstance(node, ListLiteralExpression):
+        return ListType(_join_all([_type_of_child(acc, e) for e in node.elements]))
+    if isinstance(node, SetLiteralExpression):
+        return SetType(_join_all([_type_of_child(acc, e) for e in node.elements]))
+    if isinstance(node, MapLiteralExpression):
+        # map-literal keys are literal names, not expressions; keys stay
+        # Unknown in v1 (the emitted Python quotes them as strings)
+        value_t = UNKNOWN
+        for p in node.elements:
+            value_t = _type_of_child(acc, p.expr)
+        return MapType(UNKNOWN, value_t)
+
+    # -- control flow -------------------------------------------------------------
+    if isinstance(node, IfExpression):
+        return _type_of_if(acc, node)
+    if isinstance(node, MatchExpression):
+        return _type_of_match(acc, node)
+    if isinstance(node, ForExpression):
+        return _type_of_for(acc, node)
+
+    # -- blocks --------------------------------------------------------------------
+    if isinstance(node, ExpressionBodyBlock):
+        if not node.exprs:
+            return UNKNOWN
+        for e in node.exprs:
+            _infer_expr(acc, e)
+        return acc.expr_types.get(id(node.exprs[-1]), UNKNOWN)
+
+    # FcallIdent / StructInitIdent reach expression position only inside
+    # their call/init parents (handled above); anything else is untyped
+    return UNKNOWN
+
+
+def _join_all(types: list[TypeExpr]) -> TypeExpr:
+    if not types:
+        return UNKNOWN
+    t = types[0]
+    for other in types[1:]:
+        t = join(t, other)
+    return t
+
+
+def _bind_idents(acc: _Acc, decl: VarDeclaration, rhs_t: TypeExpr) -> None:
+    idents = list(decl.idents.patterns)
+    if len(idents) == 1:
+        if (sym := acc.definition(idents[0])) is not None:
+            sym.type_ = rhs_t
+        return
+    # destructuring (decision #8): element-wise when the RHS is a
+    # TupleType, else each ident gets Unknown — never the whole-RHS
+    # type, so `let a, b = pair` must not claim both are the pair
+    for i, ident in enumerate(idents):
+        if (sym := acc.definition(ident)) is None:
+            continue
+        if isinstance(rhs_t, TupleType) and i < len(rhs_t.elems):
+            sym.type_ = rhs_t.elems[i]
+        else:
+            sym.type_ = UNKNOWN
+
+
+def _type_of_call(acc: _Acc, node: FunctionCallExpression) -> TypeExpr:
+    for a in node.args.args:
+        arg = a.arg
+        _infer_expr(acc, arg.expr if isinstance(arg, FunctionCallNamedArg) else arg)
+    sym = acc.reference(node.name)
+    if sym is None or not isinstance(sym.type_, FuncType):
+        return UNKNOWN
+    # arity check, recorded not published (decision #6)
+    n_args = len(list(node.args.args))
+    if n_args != len(sym.type_.params):
+        acc.err(
+            node.name,
+            f"call to {sym.name} wants {len(sym.type_.params)} argument(s), got {n_args}",
+        )
+    return sym.type_.ret
+
+
+def _type_of_struct_init(acc: _Acc, node: TypeInitializationExpression) -> TypeExpr:
+    for p in node.body.properties.values:
+        # InitializationParamNamedOrExpr.value is an Expression or a named
+        # param whose *expression* field is `.type` (value is the key Ident)
+        inner = p.value.type if isinstance(p.value, InitializationParamNamed) else p.value
+        _infer_expr(acc, inner)
+    if (sym := acc.reference(node.name)) is not None and sym.kind in TYPE_KINDS:
+        if sym.kind is SymbolKind.TYPE_ALIAS:
+            return _alias_target(acc, sym)
+        return TypeRef(sym)
+    # variant init (`Some{...}` of a tag): the variant itself is not a
+    # symbol; its type is the tag base
+    if (tag_sym := acc.variant_tags.get(str(node.name))) is not None:
+        return TypeRef(tag_sym)
+    return UNKNOWN
+
+
+def _type_of_infix(acc: _Acc, node: InfixOperatorExpression) -> TypeExpr:
+    left = _type_of_child(acc, node.left_hand)
+    right = _type_of_child(acc, node.right_hand)
+    op = str(node.operator)
+    if op in COMPARISON_OPS:
+        return Primitive("bool")
+    if isinstance(left, Primitive) and isinstance(right, Primitive):
+        numeric = ("int", "float")
+        if op == "+" and left.name == "string" and right.name == "string":
+            return Primitive("string")
+        if left.name in numeric and right.name in numeric:
+            # arithmetic: both int -> int; any float or true division -> float
+            if "float" in (left.name, right.name) or op == "/":
+                return Primitive("float")
+            return Primitive("int")
+        if left.name == "bool" and right.name == "bool":
+            return Primitive("bool")
+    return UNKNOWN
+
+
+def _type_of_if(acc: _Acc, node: IfExpression) -> TypeExpr:
+    _type_of_child(acc, node.cond)
+    branch_types = [_type_of_body(acc, node.body)]
+    cont = node.continuation
+    saw_else = False
+    while cont is not None:
+        inner = cont.cont
+        if isinstance(inner, ElseExpression):
+            saw_else = True
+        if hasattr(inner, "cond"):
+            _type_of_child(acc, inner.cond)
+        branch_types.append(_type_of_body(acc, inner.body))
+        cont = getattr(inner, "continuation", None)
+    if not saw_else:
+        # an if without a final else yields None when the condition fails
+        # (the emitted code assigns None), so the value type joins with
+        # Unknown — decision #4: no unions in v1
+        branch_types.append(UNKNOWN)
+    return _join_all(branch_types)
+
+
+def _type_of_body(acc: _Acc, body) -> TypeExpr:
+    # ExpressionBodyThing.body is an Expression; a bare Expression here
+    # is typed (and its children walked) by _type_of itself
+    target = body.body if hasattr(body, "body") else body
+    return _type_of_child(acc, target)
+
+
+def _type_of_match(acc: _Acc, node: MatchExpression) -> TypeExpr:
+    _type_of_child(acc, node.expr)
+    case_types = [_type_of_child(acc, case.expr) for case in node.cases.cases]
+    # Rust-style binding patterns (unresolved idents in patterns) bind
+    # fresh locals; typing them from the matched expression's type is
+    # deferred — a pattern match against a TypeRef doesn't tell which
+    # variant bound the name, so Unknown is the honest v1 answer
+    return _join_all(case_types)
+
+
+def _type_of_for(acc: _Acc, node: ForExpression) -> TypeExpr:
+    cond_t = _type_of_child(acc, node.cond)
+    if node.binding.bind is not None:
+        # the loop variable's type is the iterable's element type where
+        # the iterable is a typed list/set; else Unknown in v1
+        elem_t = cond_t.elem if isinstance(cond_t, (ListType, SetType)) else UNKNOWN
+        for ident in node.binding.bind.idents.patterns:
+            if (sym := acc.definition(ident)) is not None:
+                sym.type_ = elem_t
+    body_t = _type_of_child(acc, node.body)
+    # the loop's value is the last body value, None when it never runs —
+    # matching the settled codegen decision (T | None)
+    return MaybeType(body_t)
+
+
+# ------------------------------------------------------------- dot chains
+
+def _infer_chain(acc: _Acc, node: DotChainExpression) -> TypeExpr:
+    """Type the chain start, then walk link by link, recording each
+    link's result too (`expr_types` keyed on the link's name/call node —
+    hover on a mid-chain `.get_age()` works). FREE-method sugar
+    (`recv.f(args)` for a `self: T` fn, T external) flows through the
+    renamed fn's declared return — nothing new to invent."""
+    start_t = _type_of_child(acc, node.start)
+    # the chain start is a WrappedExpression; unwrap to the real node so
+    # the first link's receiver type and node line up
+    start_inner = node.start.expr if isinstance(node.start, WrappedExpression) else node.start
+    return _chain_walk(acc, node.chain, start_inner, start_t)
+
+
+def _chain_walk(acc: _Acc, chain, recv_node, recv_t: TypeExpr) -> TypeExpr:
+    item = chain.item.item
+    if isinstance(item, DotChainIdentContinuation):
+        t = _member_type(acc, item.ident, recv_t)
+        return _chain_walk(acc, item.chain, item.ident, t)
+    if isinstance(item, DotChainCallContinuation):
+        t = _call_type_in_chain(acc, item.call, recv_t)
+        return _chain_walk(acc, item.chain, item.call, t)
+    if isinstance(item, FunctionCallExpression):
+        # bare call in chain position (`xs?join(", ")`): called on the
+        # left value
+        return _call_type_in_chain(acc, item, recv_t)
+    if isinstance(item, Ident):
+        return _member_type(acc, item, recv_t)
+    return UNKNOWN
+
+
+def _call_type_in_chain(acc: _Acc, call: FunctionCallExpression, recv_t: TypeExpr) -> TypeExpr:
+    for a in call.args.args:
+        arg = a.arg
+        _infer_expr(acc, arg.expr if isinstance(arg, FunctionCallNamedArg) else arg)
+    # a call name that resolves to a module fn uses that fn's declared
+    # signature — FREE-method sugar (fn(recv, args)) and INSTANCE/CLASS
+    # method calls (recv.fn(args)) both bottom out in the fn's declared
+    # return. A name resolving to nothing is an external method call:
+    # Unknown in v1.
+    sym = acc.reference(call.name)
+    if sym is not None and isinstance(sym.type_, FuncType):
+        return sym.type_.ret
+    return UNKNOWN
+
+
+def _member_type(acc: _Acc, ident: Ident, recv_t: TypeExpr) -> TypeExpr:
+    """Type of `recv.field`: the receiver's definition's property with
+    that name, if any."""
+    if not isinstance(recv_t, TypeRef):
+        return UNKNOWN
+    fields = acc.field_types.get(id(recv_t.symbol))
+    if fields is None:
+        # tag bases carry their fields on variants, not the base; a
+        # TypeDefinitionAlias has no fields of its own either
+        return UNKNOWN
+    if (t := fields.get(str(ident))) is not None:
+        return t
+    acc.err(ident, f"{recv_t.symbol.name} has no field `{ident}`")
+    return UNKNOWN

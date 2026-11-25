@@ -17,6 +17,9 @@ compile:
 test-compile:
 	PYTHONPATH=. uv run tests/compile_all_examples.py
 
+test-infer:
+	PYTHONPATH=. uv run tests/infer_all_examples.py
+
 test-run:
 	PYTHONPATH=. uv run tests/compile_all_examples.py run
 
