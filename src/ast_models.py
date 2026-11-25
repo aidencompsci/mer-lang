@@ -7,6 +7,7 @@ from pydantic.dataclasses import dataclass
 
 from src.ast_primitives import (
     Bool,
+    EmitsCode,
     FcallIdent,
     Float,
     Ident,
@@ -16,22 +17,41 @@ from src.ast_primitives import (
     String,
     StructInitIdent,
 )
+from src.codegen.context import EmitContext, emit_block_stmts, hoist_stmt
 
 
 @dataclass
-class Start(at, al):
+class Start(at, al, EmitsCode):
     start: list[
         FunctionDefinition | TypeDefinition | TypeDefinitionTag | TypeDefinitionAlias
     ]
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        from src.codegen.preamble import PREAMBLE
+
+        lines: list[str] = [PREAMBLE.rstrip(), "", ""]
+        for item in self.start:
+            lines.append(item.emit_code(ctx))
+            lines += ctx.take_hoisted(0)
+        # entry point: a `main` function, if defined, runs on import
+        if any(
+            isinstance(item, FunctionDefinition) and str(item.name) == "main"
+            for item in self.start
+        ):
+            lines += ["", "main()"]
+        return "\n".join(lines) + "\n"
+
 
 @dataclass
-class Primitives(at):
+class Primitives(at, EmitsCode):
     expr: Int | Float | String | Bool
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return self.expr.emit_code(ctx)
+
 
 @dataclass
-class Expression(at):
+class Expression(at, EmitsCode):
     expr: (
         VarDeclaration
         | VarAssignment
@@ -53,16 +73,26 @@ class Expression(at):
         | ParenExpression
     )
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        # expression position: statement-shaped constructs hoist
+        return self.expr.emit_code(ctx)
+
+    def emit_stmt(self, ctx: EmitContext) -> tuple[list[str], str | None]:
+        return self.expr.emit_stmt(ctx)
+
 
 @dataclass
-class ParenExpression(at):
+class ParenExpression(at, EmitsCode):
     open = "("
     expr: Expression
     close = ")"
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return f"({self.expr.emit_code(ctx)})"
+
 
 @dataclass
-class WrappedExpression(at):
+class WrappedExpression(at, EmitsCode):
     expr: (
         Ident
         | Int
@@ -78,21 +108,56 @@ class WrappedExpression(at):
         | DotChainExpression
     )
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return self.expr.emit_code(ctx)
+
 
 @dataclass
-class DotChainExpression(at):
+class DotChainExpression(at, EmitsCode):
     start: WrappedExpression
     chain: DotChain
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return _dot_join(self.start.emit_code(ctx), _emit_chain(ctx, self.chain))
+
+
+def _emit_chain(ctx: EmitContext, chain: DotChain) -> str:
+    """Flatten a DotChain onto its left value. Each chain link is `.` or
+    `?` followed by an item; the item is either a direct access/call or a
+    continuation node that pairs the access/call with the *next* chain
+    link. The `?` optional-call marker is dropped (a v1 approximation: v1
+    has no maybe-values, so `?` cannot propagate; see docs/plans/codegen.md)."""
+    item = chain.item.item
+    if isinstance(item, DotChainIdentContinuation):
+        return f".{item.ident.emit_code(ctx)}{_emit_chain(ctx, item.chain)}"
+    if isinstance(item, DotChainCallContinuation):
+        return f".{item.call.emit_code(ctx)}{_emit_chain(ctx, item.chain)}"
+    if isinstance(item, FunctionCallExpression):
+        # bare call in chain position: called on the left value, e.g.
+        # `xs?join(", ")` -> xs.join(", ")
+        return f".{item.emit_code(ctx)}"
+    return f".{item.emit_code(ctx)}"
+
+
+def _dot_join(left: str, right_chain: str) -> str:
+    """`left . right`, parenthesizing numeric left values: `1.a` is a
+    float literal in Python, `(1).a` or `1 .a` is attribute access."""
+    if left[-1:].isdigit():
+        return f"({left}){right_chain}"
+    return f"{left}{right_chain}"
+
 
 @dataclass
-class DotChain(at):
+class DotChain(at, EmitsCode):
     dot: Literals[".,?", ","]
     item: DotChainItem
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return _emit_chain(ctx, self)
+
 
 @dataclass
-class DotChainItem(at):
+class DotChainItem(at, EmitsCode):
     item: (
         Ident
         | FunctionCallExpression
@@ -100,121 +165,225 @@ class DotChainItem(at):
         | DotChainCallContinuation
     )
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return self.item.emit_code(ctx)
+
 
 @dataclass
-class DotChainIdentContinuation(at):
+class DotChainIdentContinuation(at, EmitsCode):
     ident: Ident
     chain: DotChain
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return f"{self.ident.emit_code(ctx)}{_emit_chain(ctx, self.chain)}"
+
 
 @dataclass
-class DotChainCallContinuation(at):
+class DotChainCallContinuation(at, EmitsCode):
     call: FunctionCallExpression
     chain: DotChain
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return f"{self.call.emit_code(ctx)}{_emit_chain(ctx, self.chain)}"
+
 
 @dataclass
-class FunctionCallNamedArg(at):
+class FunctionCallNamedArg(at, EmitsCode):
     arg_name: Ident
     colon = ":"
     expr: Expression
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return f"{ctx.mangled(self.arg_name)}={self.expr.emit_code(ctx)}"
+
 
 @dataclass
-class FunctionCallArg(at):
+class FunctionCallArg(at, EmitsCode):
     arg: FunctionCallNamedArg | Expression
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return self.arg.emit_code(ctx)
+
 
 @dataclass
-class FunctionCallArgs(at, al):
+class FunctionCallArgs(at, al, EmitsCode):
     args: Repeater[FunctionCallArg, ","]
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        # Python requires positional args before keyword args; mylang's
+        # grammar allows them interleaved, so partition first
+        positional = []
+        named = []
+        for a in self.args:
+            arg = a.arg
+            (named if isinstance(arg, FunctionCallNamedArg) else positional).append(arg)
+        return ", ".join(a.emit_code(ctx) for a in [*positional, *named])
+
 
 @dataclass
-class FunctionCallExpression(at):
+class FunctionCallExpression(at, EmitsCode):
     name: FcallIdent
     open = "("
     args: FunctionCallArgs
     close = ")"
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return f"{self.name.emit_code(ctx)}({self.args.emit_code(ctx)})"
+
 
 @dataclass
-class ListLiteralExpression(at, al):
+class ListLiteralExpression(at, al, EmitsCode):
     start = "list"
     open = "["
     elements: Repeater[Expression, ","]
     close = "]"
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return f"[{', '.join(e.emit_code(ctx) for e in self.elements)}]"
+
 
 @dataclass
-class MapLiteralExpression(at, al):
+class MapLiteralExpression(at, al, EmitsCode):
     start = "map"
     open = "{"
     elements: Repeater[TypeInitializationBodyProperty, ","]
     close = "}"
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return f"{{{', '.join(p.emit_code(ctx) for p in self.elements)}}}"
+
 
 @dataclass
-class SetLiteralExpression(at, al):
+class SetLiteralExpression(at, al, EmitsCode):
     start = "set"
     open = "{"
     elements: Repeater[Expression, ","]
     close = "}"
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        # `{}` is an empty dict in Python; the empty set is `set()`
+        if not list(self.elements):
+            return "set()"
+        return f"{{{', '.join(e.emit_code(ctx) for e in self.elements)}}}"
+
 
 @dataclass
-class DestructuringPattern(at, al):
+class DestructuringPattern(at, al, EmitsCode):
     patterns: Repeater[Ident, ","]
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ", ".join(ctx.mangled(i) for i in self.patterns)
+
 
 @dataclass
-class VarDeclaration(at):
+class VarDeclaration(at, EmitsCode):
     let = "let"
     idents: DestructuringPattern
     eq: Literals["=", ","]
     expr: Expression
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        # expression position: hoist the assignment into a function so the
+        # declaration's value (the RHS) can be returned
+        return hoist_stmt(ctx, self)
+
+    def emit_stmt(self, ctx: EmitContext) -> tuple[list[str], str | None]:
+        rhs = self.expr.emit_code(ctx)
+        idents = list(self.idents.patterns)
+        pad = "    " * ctx.indent
+        if len(idents) == 1:
+            return [f"{pad}{ctx.mangled(idents[0])} = {rhs}"], rhs
+        targets = ", ".join(ctx.mangled(i) for i in idents)
+        return [f"{pad}{targets} = {rhs}"], f"({targets})"
+
 
 @dataclass
-class AssignableExpression(at):
+class AssignableExpression(at, EmitsCode):
     expr: Ident | AssignableDotted
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return self.expr.emit_code(ctx)
+
 
 @dataclass
-class AssignableDotted(at):
+class AssignableDotted(at, EmitsCode):
     start: WrappedExpression
     chain: AssignableChain
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return f"{self.start.emit_code(ctx)}{_emit_assignable_chain(ctx, self.chain)}"
+
+
+def _emit_assignable_chain(ctx: EmitContext, chain: AssignableChain) -> str:
+    item = chain.item
+    if isinstance(item, AssignableIdentContinuation):
+        return f".{item.ident.emit_code(ctx)}{_emit_assignable_chain(ctx, item.chain)}"
+    if isinstance(item, AssignableCallContinuation):
+        return f".{item.call.emit_code(ctx)}{_emit_assignable_chain(ctx, item.chain)}"
+    return f".{item.emit_code(ctx)}"
+
 
 @dataclass
-class AssignableChain(at):
+class AssignableChain(at, EmitsCode):
     dot: Literals[".", ","]
     item: AssignableChainItem
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return _emit_assignable_chain(ctx, self)
+
 
 @dataclass
-class AssignableChainItem(at):
+class AssignableChainItem(at, EmitsCode):
     item: Ident | AssignableIdentContinuation | AssignableCallContinuation
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return self.item.emit_code(ctx)
+
 
 @dataclass
-class AssignableIdentContinuation(at):
+class AssignableIdentContinuation(at, EmitsCode):
     ident: Ident
     chain: AssignableChain
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return f"{self.ident.emit_code(ctx)}{_emit_assignable_chain(ctx, self.chain)}"
+
 
 @dataclass
-class AssignableCallContinuation(at):
+class AssignableCallContinuation(at, EmitsCode):
     call: FunctionCallExpression
     chain: AssignableChain
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return f"{self.call.emit_code(ctx)}{_emit_assignable_chain(ctx, self.chain)}"
+
 
 @dataclass
-class VarAssignment(at):
+class VarAssignment(at, EmitsCode):
     # Should be 'assignment expression' (handle dots/fcalls/etc)
     assign_to: AssignableExpression
     assign_operator: Literals["=,+=,-=,*=,/=,//=,%=,%%=,and=,or=", ","]
     expr: Expression
+
+    def emit_code(self, ctx: EmitContext) -> str:
+        # expression position: hoist; the assignment's value is the RHS
+        return hoist_stmt(ctx, self)
+
+    def emit_stmt(self, ctx: EmitContext) -> tuple[list[str], str | None]:
+        pad = "    " * ctx.indent
+        target = self.assign_to.emit_code(ctx)
+        rhs = self.expr.emit_code(ctx)
+        if self.assign_operator == "%%=":
+            # no Python compound form: expand to the irem helper
+            # (accepted v1 trade-off: the target chain evaluates twice)
+            return [f"{pad}{target} = __mylang_irem({target}, {rhs})"], rhs
+        if self.assign_operator in ("and=", "or="):
+            # Python has no compound logical assignment pre-3.10-style; the
+            # walrus-free expansion is fine (target evaluates twice, v1)
+            py_op = "and" if self.assign_operator == "and=" else "or"
+            return [f"{pad}{target} = ({target} {py_op} {rhs})"], rhs
+        op = ctx.operator_table.get(self.assign_operator, self.assign_operator)
+        return [f"{pad}{target} {op} {rhs}"], rhs
 
 
 """
@@ -234,37 +403,115 @@ a if-= b  # a equals a+b if b
 
 
 @dataclass
-class GenericsRepeater(at, al):
+class GenericsRepeater(at, al, EmitsCode):
     open = "["
     generics: Repeater[Ident, ","]
     close = "]"
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ", ".join(g.emit_code(ctx) for g in self.generics)
+
 
 @dataclass
-class GenericsDefinition(at):
+class GenericsDefinition(at, EmitsCode):
     generics: GenericsRepeater | None = None
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ""
+
 
 @dataclass
-class TypeDefinitionBody(at, al):
+class TypeDefinitionBody(at, al, EmitsCode):
     open = "{"
     properties: Repeater[FunctionArg, ","]
     close = "}"
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ""
+
 
 @dataclass
-class TypeDefinition(at):
+class TypeDefinition(at, EmitsCode):
     type = "type"
     name: Ident
     generics: GenericsDefinition
     body: TypeDefinitionBody
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        # class with an __init__ assigning every property. A property with
+        # a default emits a defaulted parameter; Python requires defaults
+        # to be contiguous at the end, so every parameter positioned after
+        # the first defaulted one also gets a `=None` default and falls
+        # back to it when absent (v1: type checks would catch a missing
+        # required property; the backend does not).
+        name = ctx.mangled(self.name)
+        pad = "    " * ctx.indent
+        # duplicate property names in the source (the corpus has them):
+        # last definition wins, like redeclaration elsewhere
+        by_name: dict[str, FunctionArg] = {}
+        for p in self.body.properties:
+            by_name[ctx.mangled(p.name)] = p
+        props = list(by_name.values())
+        # build params first: a default expression may hoist a block def,
+        # and it must land *before* the class so the body can call it.
+        # Defaults do NOT go in the signature: Python private-name-mangles
+        # any __-prefixed identifier appearing in class scope (turning
+        # `__mylang_block_1()` into `_Default__mylang_block_1()`), so the
+        # default value is applied in the body via a `is None` check
+        # instead. (v1: mylang has no null, so passing an explicit None to
+        # override a default cannot be expressed — acceptable.)
+        hoisted = ctx.take_hoisted(0)
+        arg_names = list(by_name)
+        defaults: dict[str, str] = {}
+        params = ""
+        for a, p in zip(arg_names, props, strict=True):
+            if p.default_value is not None:
+                d = p.default_value.emit_code(ctx)
+                # a default in expression position may have hoisted a block
+                # def; its call lands inside the class body, where Python
+                # private-name-mangles every __-prefixed identifier. Alias
+                # each block to a single-underscore module-level name
+                # (mangling needs two leading underscores) and call through
+                # the alias.
+                # a default in expression position may have hoisted block
+                # defs; their calls land inside the class body, where Python
+                # private-name-mangles every __-prefixed identifier. Alias
+                # each block to a single-underscore module-level name
+                # (mangling needs two leading underscores) and call through
+                # the alias. ctx.hoisted holds whole blocks (list[str] each).
+                for block in ctx.hoisted:
+                    block_name = block[0].removeprefix("def ").removesuffix("():")
+                    alias = "_" + block_name.lstrip("_")
+                    d = d.replace(f"{block_name}(", f"{alias}(")
+                    hoisted += [*block, f"{alias} = {block_name}"]
+                ctx.hoisted.clear()
+                defaults[a] = d
+        # every parameter defaults to None: v1 does not enforce
+        # requiredness (User{} with missing fields compiles and runs; the
+        # resolver will catch this once type checking exists)
+        for a in arg_names:
+            params += f", {a}=None"
+        lines = hoisted + [f"{pad}class {name}:"]
+        body_pad = pad + "    "
+        lines.append(f"{body_pad}def __init__(self{params}):")
+        for a in arg_names:
+            lines.append(f"{body_pad}    self.{a} = {a}")
+        for a, default in defaults.items():
+            lines.append(f"{body_pad}    if self.{a} is None:")
+            lines.append(f"{body_pad}        self.{a} = {default}")
+        if not arg_names:
+            lines.append(f"{body_pad}    pass")
+        return "\n".join(lines)
+
 
 @dataclass
-class InitializationParamNamed(at):
+class InitializationParamNamed(at, EmitsCode):
     value: Ident
     colon = ":"
     type: Expression
+
+    def emit_code(self, ctx: EmitContext) -> str:
+        return f"{ctx.mangled(self.value)}={self.type.emit_code(ctx)}"
 
 
 # @dataclass
@@ -273,118 +520,214 @@ class InitializationParamNamed(at):
 
 
 @dataclass
-class InitializationParamNamedOrExpr(at):
+class InitializationParamNamedOrExpr(at, EmitsCode):
     value: Expression | InitializationParamNamed
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return self.value.emit_code(ctx)
+
 
 @dataclass
-class InitializationParamList(at, al):
+class InitializationParamList(at, al, EmitsCode):
     values: Repeater[InitializationParamNamedOrExpr, ","]
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ", ".join(v.emit_code(ctx) for v in self.values)
+
 
 @dataclass
-class TypeAnnotationParamNamed(at):
+class TypeAnnotationParamNamed(at, EmitsCode):
     value: Ident
     colon = ":"
     type: TypeAnnotation
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ""
+
 
 @dataclass
-class TypeAnnotationTypeOrNamed(at):
+class TypeAnnotationTypeOrNamed(at, EmitsCode):
     value: TypeAnnotation | TypeAnnotationParamNamed
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ""
+
 
 @dataclass
-class TagBodyVariantBody(at, al):
+class TagBodyVariantBody(at, al, EmitsCode):
     open = "{"
     properties: Repeater[TypeAnnotationTypeOrNamed, ","]
     close = "}"
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ""
+
 
 @dataclass
-class TagBodyVariant(at):
+class TagBodyVariant(at, EmitsCode):
     ident: Ident
     tag_body: TagBodyVariantBody | None = None
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ctx.mangled(self.ident)
+
 
 @dataclass
-class TypeDefinitionTagBody(at, al):
+class TypeDefinitionTagBody(at, al, EmitsCode):
     open = "{"
     properties: Repeater[TagBodyVariant, ","]
     close = "}"
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ""
+
 
 @dataclass
-class TypeDefinitionTag(at):
+class TypeDefinitionTag(at, EmitsCode):
     type = "type"
     name: Ident
     generics: GenericsDefinition
     tag = "tag"
     body: TypeDefinitionTagBody
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        # base class + one variant class per TagBodyVariant; each variant
+        # carries its properties as positional fields
+        name = ctx.mangled(self.name)
+        pad = "    " * ctx.indent
+        lines = [f"{pad}class {name}:", f"{pad}    pass"]
+        for variant in self.body.properties:
+            vname = ctx.mangled(variant.ident)
+            props = (
+                list(variant.tag_body.properties) if variant.tag_body is not None else []
+            )
+            # tag-body props are TypeAnnotationTypeOrNamed; the named ones
+            # have `value: type`; emit all as positional fields
+            field_names = [
+                ctx.mangled(p.value.value) if hasattr(p.value, "value") else "__mylang_anon"
+                for p in props
+                if hasattr(p.value, "value")
+            ]
+            lines.append(f"{pad}class {vname}({name}):")
+            if field_names:
+                params = "".join(f", {f}=None" for f in field_names)
+                lines.append(f"{pad}    def __init__(self{params}):")
+                for f in field_names:
+                    lines.append(f"{pad}        self.{f} = {f}")
+            else:
+                lines.append(f"{pad}    pass")
+        return "\n".join(lines)
+
 
 @dataclass
-class TypeDefinitionAlias(at):
+class TypeDefinitionAlias(at, EmitsCode):
     type = "type"
     name: Ident
     generics: GenericsDefinition
     aliasing_type: TypeAnnotation
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        # class alias: `type MyInt int` -> MyInt = int's target if known,
+        # else an alias assignment to the annotation's root name (v1:
+        # annotations are dropped, so alias to the raw name or object)
+        name = ctx.mangled(self.name)
+        target = _annotation_root_name(self.aliasing_type)
+        pad = "    " * ctx.indent
+        if target is not None:
+            return f"{pad}{name} = {target}"
+        return f"{pad}{name} = object  # type alias; target not representable in v1"
+
+
+def _annotation_root_name(ann: "TypeAnnotation") -> str | None:
+    """Best-effort Python name for a type annotation (annotations are
+    dropped at emit; aliases still want *some* target)."""
+    annot = ann.annot if isinstance(ann, TypeAnnotation) else ann
+    if hasattr(annot, "type") and isinstance(getattr(annot, "type"), Ident):
+        return str(annot.type)
+    return None
+
 
 @dataclass
-class TypeInitializationBodyProperty(at):
+class TypeInitializationBodyProperty(at, EmitsCode):
     property: Ident
     colon = ":"
     expr: Expression
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        # map-literal entry (the only user of this node): the key is a
+        # literal name, never a variable read, so it emits as a quoted
+        # string — `{a: 1}` in Python would read `a` as a variable
+        return f'"{self.property}": {self.expr.emit_code(ctx)}'
+
 
 @dataclass
-class TypeInitializationBody(at):
+class TypeInitializationBody(at, EmitsCode):
     open = "{"
     properties: InitializationParamList
     close = "}"
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return self.properties.emit_code(ctx)
+
 
 @dataclass
-class TypeInitializationExpression(at):
+class TypeInitializationExpression(at, EmitsCode):
     name: StructInitIdent
     body: TypeInitializationBody
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return f"{self.name.emit_code(ctx)}({self.body.emit_code(ctx)})"
+
 
 @dataclass
-class TypeAnnotationError(at):
+class TypeAnnotationError(at, EmitsCode):
     error: TypeAnnotation
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ""
+
 
 @dataclass
-class TypeAnnotationMaybe(at):
+class TypeAnnotationMaybe(at, EmitsCode):
     may: TypeAnnotationMaybeExpr | None = None
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ""
+
 
 @dataclass
-class TypeAnnotationMaybeExpr(at):
+class TypeAnnotationMaybeExpr(at, EmitsCode):
     may: Literals["?", ","]
     error: TypeAnnotationError | None = None
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ""
+
 
 @dataclass
-class ListTypeAnnotation(at):
+class ListTypeAnnotation(at, EmitsCode):
     start = "list"
     open = "["
     list_type: TypeAnnotation
     close = "]"
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ""
+
 
 @dataclass
-class SetTypeAnnotation(at):
+class SetTypeAnnotation(at, EmitsCode):
     start = "set"
     open = "{"
     set_type: TypeAnnotation
     close = "}"
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ""
+
 
 @dataclass
-class MapTypeAnnotation(at):
+class MapTypeAnnotation(at, EmitsCode):
     start = "map"
     open = "{"
     key_type: RawTypeAnnotation
@@ -392,30 +735,42 @@ class MapTypeAnnotation(at):
     value_type: TypeAnnotation
     close = "}"
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ""
+
 
 @dataclass
-class FunctionTypeAnnotationArgs(at, al):
+class FunctionTypeAnnotationArgs(at, al, EmitsCode):
     types: Repeater[TypeAnnotation, ","]
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ""
+
 
 @dataclass
-class FunctionTypeAnnotation(at):
+class FunctionTypeAnnotation(at, EmitsCode):
     fn = "fn"
     open = "("
     types: FunctionTypeAnnotationArgs
     close = ")"
     returns: FunctionReturns
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ""
+
 
 @dataclass
-class TypeTypeAnnotationPropField(at):
+class TypeTypeAnnotationPropField(at, EmitsCode):
     field: Ident
     colon = ":"
     type: TypeAnnotation
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ""
+
 
 @dataclass
-class TypeTypeAnnotationPropFunc(at):
+class TypeTypeAnnotationPropFunc(at, EmitsCode):
     fn = "fn"
     name: FcallIdent
     open = "("
@@ -423,41 +778,59 @@ class TypeTypeAnnotationPropFunc(at):
     close = ")"
     returns: FunctionReturns
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ""
+
 
 @dataclass
-class TypeTypeAnnotationProp(at):
+class TypeTypeAnnotationProp(at, EmitsCode):
     prop: TypeTypeAnnotationPropField | TypeTypeAnnotationPropFunc
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ""
+
 
 @dataclass
-class TypeTypeAnnotation(at, al):
+class TypeTypeAnnotation(at, al, EmitsCode):
     type = "type"
     open = "{"
     props: Repeater[TypeTypeAnnotationProp, ","]
     close = "}"
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ""
+
 
 @dataclass
-class TypeTagAnnotation(at):
+class TypeTagAnnotation(at, EmitsCode):
     type = "type"
     tag = "tag"
     props: TypeDefinitionTagBody
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ""
+
 
 @dataclass
-class RawTypeAnnotation(at):
+class RawTypeAnnotation(at, EmitsCode):
     type: Ident
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ""
+
 
 @dataclass
-class TupleTypeAnnotation(at, al):
+class TupleTypeAnnotation(at, al, EmitsCode):
     open = "("
     types: Repeater[TypeAnnotation, ","]
     close = ")"
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ""
+
 
 @dataclass
-class TypeAnnotation(at):
+class TypeAnnotation(at, EmitsCode):
     annot: (
         RawTypeAnnotation
         | ListTypeAnnotation
@@ -471,58 +844,118 @@ class TypeAnnotation(at):
     generics: GenericsDefinition
     maybe: TypeAnnotationMaybe
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        # annotations are dropped at emit (v1: maybe-types are declarable
+        # but not usable; see docs/plans/codegen.md decisions register)
+        return ""
+
 
 @dataclass
-class FunctionArgDefault(at):
+class FunctionArgDefault(at, EmitsCode):
     equals: Literals["=", ","]
     expr: Expression
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return self.expr.emit_code(ctx)
+
 
 @dataclass
-class FunctionArg(at):
+class FunctionArg(at, EmitsCode):
     name: Ident
     colon = ":"
     type: TypeAnnotation
     default_value: FunctionArgDefault | None = None
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        # a parameter spec, e.g. `value: int = 10` -> `value=10`
+        if self.default_value is not None:
+            return f"{ctx.mangled(self.name)}={self.default_value.emit_code(ctx)}"
+        return ctx.mangled(self.name)
+
 
 @dataclass
-class FunctionArgs(at, al):
+class FunctionArgs(at, al, EmitsCode):
     open = "("
     args: Repeater[FunctionArg, ","]
     close = ")"
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        # same contiguity rule as TypeDefinition: once a defaulted param
+        # appears, every later param needs a default too
+        out: list[str] = []
+        seen_default = False
+        for a in self.args:
+            if a.default_value is not None:
+                seen_default = True
+                out.append(f"{ctx.mangled(a.name)}={a.default_value.emit_code(ctx)}")
+            elif seen_default:
+                out.append(f"{ctx.mangled(a.name)}=None")
+            else:
+                out.append(ctx.mangled(a.name))
+        return ", ".join(out)
+
 
 @dataclass
-class ExpressionBodyBlock(at, al):
+class ExpressionBodyBlock(at, al, EmitsCode):
     open = "{"
     exprs: list[Expression]
     close = "}"
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        # block in expression position: hoist into a named function just
+        # before the use site and call it (docs/plans/codegen.md: hoisting,
+        # always)
+        return hoist_stmt(ctx, self)
+
+    def emit_stmt(self, ctx: EmitContext) -> tuple[list[str], str | None]:
+        # block as a statement: its value is the last expression's value
+        return emit_block_stmts(ctx, self.exprs)
+
 
 @dataclass
-class ExpressionBodySingle(at):
+class ExpressionBodySingle(at, EmitsCode):
     colon = ":"
     exprs: Expression
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return self.exprs.emit_code(ctx)
+
+    def emit_stmt(self, ctx: EmitContext) -> tuple[list[str], str | None]:
+        return self.exprs.emit_stmt(ctx)
+
 
 @dataclass
-class ExpressionBodyEither(at):
+class ExpressionBodyEither(at, EmitsCode):
     body: ExpressionBodySingle | ExpressionBodyBlock
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return self.body.emit_code(ctx)
+
+    def emit_stmt(self, ctx: EmitContext) -> tuple[list[str], str | None]:
+        return self.body.emit_stmt(ctx)
+
 
 @dataclass
-class ExpressionBodyThing(at):
+class ExpressionBodyThing(at, EmitsCode):
     body: Expression
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return self.body.emit_code(ctx)
+
+    def emit_stmt(self, ctx: EmitContext) -> tuple[list[str], str | None]:
+        return self.body.emit_stmt(ctx)
+
 
 @dataclass
-class FunctionReturns(at):
+class FunctionReturns(at, EmitsCode):
     type: TypeAnnotation | None = None
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ""
+
 
 @dataclass
-class FunctionDefinition(at):
+class FunctionDefinition(at, EmitsCode):
     fn = "fn"
     name: Ident
     generics: GenericsDefinition
@@ -530,104 +963,256 @@ class FunctionDefinition(at):
     returns: FunctionReturns
     body: ExpressionBodyEither
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        pad = "    " * ctx.indent
+        header = f"{pad}def {ctx.mangled(self.name)}({self.args.emit_code(ctx)}):"
+        body_ctx = ctx.indented()
+        inner = self.body.body
+        if isinstance(inner, ExpressionBodySingle):
+            exprs = [inner.exprs]
+        else:
+            exprs = list(inner.exprs)
+        body_lines, value = emit_block_stmts(body_ctx, exprs)
+        if value is not None:
+            body_lines.append("    " * body_ctx.indent + f"return {value}")
+        if not body_lines:
+            body_lines.append("    " * body_ctx.indent + "pass")
+        return "\n".join([header] + body_lines)
+
 
 @dataclass
-class MatchExpression(at):
+class MatchExpression(at, EmitsCode):
     match = "match"
     expr: Expression
     open = "{"
     cases: MatchExpressionCases
     close = "}"
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        # v1: match is lowered at desugar; reaching emit_code means the
+        # desugar pass did not run. Hoist a statement form instead.
+        return hoist_stmt(ctx, self)
+
+    def emit_stmt(self, ctx: EmitContext) -> tuple[list[str], str | None]:
+        from src.codegen.match_lowering import lower_match_stmts
+
+        return lower_match_stmts(self, ctx)
+
 
 @dataclass
-class MatchExpressionCases(at, al):
+class MatchExpressionCases(at, al, EmitsCode):
     cases: list[MatchExpressionCase]
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ""
+
 
 @dataclass
-class MatchExpressionCasePatternType(at):
+class MatchExpressionCasePatternType(at, EmitsCode):
     expr: Ident | Primitives
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return self.expr.emit_code(ctx)
+
 
 @dataclass
-class MatchExpressionCasePattern(at, al):
+class MatchExpressionCasePattern(at, al, EmitsCode):
     patterns: Repeater[MatchExpressionCasePatternType, ","]
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ", ".join(p.emit_code(ctx) for p in self.patterns)
+
 
 @dataclass
-class MatchExpressionCase(at):
+class MatchExpressionCase(at, EmitsCode):
     case = "case"
     patterns: MatchExpressionCasePattern
     expr: Expression
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return self.expr.emit_code(ctx)
+
 
 @dataclass
-class ForExpression(at):
+class ForExpression(at, EmitsCode):
     for_ = "for"
     cond: Expression
     binding: ForBinding
     body: Expression
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        # value-carrying loop in expression position: hoist
+        return hoist_stmt(ctx, self)
+
+    def emit_stmt(self, ctx: EmitContext) -> tuple[list[str], str | None]:
+        # for-each over the iterable; the value is the last body value
+        # across iterations, None when the loop runs zero times
+        pad = "    " * ctx.indent
+        acc = ctx.fresh("for")
+        lines = [f"{pad}{acc} = None"]
+        iter_name = ctx.fresh("iter")
+        lines.append(f"{pad}for {iter_name} in ({self.cond.emit_code(ctx)}):")
+        body_ctx = ctx.indented()
+        if self.binding.bind is not None:
+            idents = list(self.binding.bind.idents.patterns)
+            targets = ", ".join(ctx.mangled(i) for i in idents)
+            bpad = "    " * body_ctx.indent
+            if len(idents) == 1:
+                lines.append(f"{bpad}{targets} = {iter_name}")
+            else:
+                lines.append(f"{bpad}{targets} = {iter_name}")
+        stmts, value = self.body.emit_stmt(body_ctx)
+        body_lines = ctx.take_hoisted(body_ctx.indent) + stmts
+        if value is not None:
+            body_lines.append("    " * body_ctx.indent + f"{acc} = {value}")
+        if not body_lines:
+            # `for x in xs { }` — Python still needs an indented block
+            body_lines.append("    " * body_ctx.indent + "pass")
+        lines += body_lines
+        return lines, acc
+
 
 @dataclass
-class ForBindingExpression(at):
+class ForBindingExpression(at, EmitsCode):
     let = "let"
     idents: DestructuringPattern
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ", ".join(ctx.mangled(i) for i in self.idents.patterns)
+
 
 @dataclass
-class ForBinding(at):
+class ForBinding(at, EmitsCode):
     bind: ForBindingExpression | None = None
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return self.bind.emit_code(ctx) if self.bind is not None else ""
+
 
 @dataclass
-class IfExpression(at):
+class IfExpression(at, EmitsCode):
     if_ = "if"
     cond: Expression
     body: ExpressionBodyThing
     continuation: IfContinuation | None = None
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        # conditional expression: Python ternary over block bodies via
+        # hoisting when needed
+        cond = self.cond.emit_code(ctx)
+        then_val = self.body.emit_code(ctx)
+        if self.continuation is None:
+            return f"({then_val} if {cond} else None)"
+        cont = self.continuation.cont
+        else_val = cont.emit_code(ctx)
+        return f"({then_val} if {cond} else {else_val})"
+
+    def emit_stmt(self, ctx: EmitContext) -> tuple[list[str], str | None]:
+        # statement form: Python if/elif/else; each branch body emits its
+        # own statements and the branch value goes to a temp
+        pad = "    " * ctx.indent
+        acc = ctx.fresh("if")
+        lines = [f"{pad}{acc} = None"]
+        cur_pad = pad
+        cond = self.cond.emit_code(ctx)
+        lines.append(f"{cur_pad}if {cond}:")
+        body_ctx = ctx.indented()
+        stmts, value = self.body.emit_stmt(body_ctx)
+        lines += ctx.take_hoisted(body_ctx.indent) + stmts
+        if value is not None:
+            lines.append("    " * body_ctx.indent + f"{acc} = {value}")
+        cont = self.continuation
+        while cont is not None:
+            node = cont.cont
+            cont_pad = "    " * ctx.indent
+            if isinstance(node, ElseIfExpression):
+                cond = node.cond.emit_code(ctx)
+                lines.append(f"{cont_pad}elif {cond}:")
+                stmts, value = node.body.emit_stmt(body_ctx)
+                lines += ctx.take_hoisted(body_ctx.indent) + stmts
+                if value is not None:
+                    lines.append("    " * body_ctx.indent + f"{acc} = {value}")
+                cont = node.continuation
+            else:
+                lines.append(f"{cont_pad}else:")
+                stmts, value = node.body.emit_stmt(body_ctx)
+                lines += ctx.take_hoisted(body_ctx.indent) + stmts
+                if value is not None:
+                    lines.append("    " * body_ctx.indent + f"{acc} = {value}")
+                cont = None
+        return lines, acc
+
 
 @dataclass
-class IfContinuation(at):
+class IfContinuation(at, EmitsCode):
     cont: ElseIfExpression | ElseExpression
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return self.cont.emit_code(ctx)
+
 
 @dataclass
-class ElseIfExpression(at):
+class ElseIfExpression(at, EmitsCode):
     elif_ = "elif"
     cond: Expression
     body: ExpressionBodyThing
     continuation: IfContinuation | None = None
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        cond = self.cond.emit_code(ctx)
+        then_val = self.body.emit_code(ctx)
+        if self.continuation is None:
+            return f"({then_val} if {cond} else None)"
+        return f"({then_val} if {cond} else {self.continuation.emit_code(ctx)})"
+
 
 @dataclass
-class ElseExpression(at):
+class ElseExpression(at, EmitsCode):
     else_ = "else"
     body: ExpressionBodyThing
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return self.body.emit_code(ctx)
+
 
 @dataclass
-class InfixOperatorExpression(at):
+class InfixOperatorExpression(at, EmitsCode):
     # should have an 'ident expression'
     # same for variable assignment, a.b.c() + 10 + a, but disallow arbitrary expressions? or do I allow?
     left_hand: Expression
     operator: Literals["+,-,*,/,//,%,%%,==,!=,<,<=,>,>=", ","]
     right_hand: Expression
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        op = ctx.operator_table.get(self.operator, self.operator)
+        left = self.left_hand.emit_code(ctx)
+        right = self.right_hand.emit_code(ctx)
+        if not op.isidentifier() or op in ("and", "or", "not"):
+            return f"({left} {op} {right})"
+        # non-Python operators route to helper calls: a %% b -> __mylang_irem(a, b)
+        return f"{op}({left}, {right})"
+
 
 @dataclass
-class InfixLogicalOperator(at):
+class InfixLogicalOperator(at, EmitsCode):
     left_hand: Expression
     operator: Literals["and,or", ","]
     right_hand: Expression
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        op = ctx.operator_table.get(self.operator, self.operator)
+        return (
+            f"({self.left_hand.emit_code(ctx)} {op} {self.right_hand.emit_code(ctx)})"
+        )
+
 
 @dataclass
-class PrefixLogicalOperator(at):
+class PrefixLogicalOperator(at, EmitsCode):
     prefix: Literals["not", ","]
     expr: Expression
+
+    def emit_code(self, ctx: EmitContext) -> str:
+        return f"(not {self.expr.emit_code(ctx)})"
 
 
 # Assignment Operators: = += -= and= or= etc

@@ -1,0 +1,26 @@
+def __mylang_irem(a, b):
+    """Nim-style irem: remainder with the sign of the dividend."""
+    return a - __mylang_idiv(a, b) * b
+
+
+def __mylang_idiv(a, b):
+    """Nim-style idiv: integer division truncating toward zero."""
+    q = a // b
+    if q < 0 and q * b != a:
+        q += 1
+    return q
+
+
+class User:
+    def __init__(self, age=None):
+        self.age = age
+def get_age(self):
+    return self.age
+def new(type, age):
+    return User(age)
+def main():
+    user = User.new(10)
+    age = user.get_age()
+    return user.get_age()
+
+main()

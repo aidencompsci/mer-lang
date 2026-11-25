@@ -1,0 +1,33 @@
+def __mylang_irem(a, b):
+    """Nim-style irem: remainder with the sign of the dividend."""
+    return a - __mylang_idiv(a, b) * b
+
+
+def __mylang_idiv(a, b):
+    """Nim-style idiv: integer division truncating toward zero."""
+    q = a // b
+    if q < 0 and q * b != a:
+        q += 1
+    return q
+
+
+def main():
+    (a.b().cd)
+    ((1).a.b().cd)
+    ((1.0).a.b().cd)
+    ("string".a.b().cd)
+    ('string'.a.b().cd)
+    (User().a.b().cd)
+    ([].a.b().cd)
+    (set().a.b().cd)
+    ({}.a.b().cd)
+    (fcall().a.b().cd)
+    (True.a.b().cd)
+    def __mylang_block_1():
+        return (a + b)
+    (__mylang_block_1().a.b().cd)
+    def __mylang_block_2():
+        return (a + 1)
+    return __mylang_block_2().a.b().cd
+
+main()

@@ -1,0 +1,60 @@
+def __mylang_irem(a, b):
+    """Nim-style irem: remainder with the sign of the dividend."""
+    return a - __mylang_idiv(a, b) * b
+
+
+def __mylang_idiv(a, b):
+    """Nim-style idiv: integer division truncating toward zero."""
+    q = a // b
+    if q < 0 and q * b != a:
+        q += 1
+    return q
+
+
+def other():
+    return (1 + 1)
+def other():
+    return (1 + 1)
+def other():
+    return (1 + 1)
+def other():
+    return {(1 + 1)}
+def other():
+    return {"a": 1}
+def other():
+    a = 1
+    return 1
+def other():
+    return []
+def other():
+    return (a // b)
+def other():
+    a.b += 5
+    return 5
+def other():
+    a.f().b += 5
+    return 5
+def other():
+    return a.f().b
+def other():
+    return a.f()
+def other():
+    return False
+def other():
+    return 100
+def other():
+    return 100.01
+def other():
+    return "strING"
+def other():
+    __mylang_match_1 = None
+    __mylang_subject_2 = (n)
+    return __mylang_match_1
+def other(n):
+    __mylang_match_2 = None
+    __mylang_subject_3 = (n)
+    if __mylang_subject_3 == one:
+        __mylang_match_2 = 1
+    elif __mylang_subject_3 == _:
+        __mylang_match_2 = 0
+    return __mylang_match_2

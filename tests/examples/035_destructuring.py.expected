@@ -1,0 +1,42 @@
+def __mylang_irem(a, b):
+    """Nim-style irem: remainder with the sign of the dividend."""
+    return a - __mylang_idiv(a, b) * b
+
+
+def __mylang_idiv(a, b):
+    """Nim-style idiv: integer division truncating toward zero."""
+    q = a // b
+    if q < 0 and q * b != a:
+        q += 1
+    return q
+
+
+def main():
+    a, b = get_thing()
+    __mylang_for_1 = None
+    for __mylang_iter_2 in (names):
+        i, name = __mylang_iter_2
+        pass
+    def __mylang_block_3():
+        __mylang_match_4 = None
+        __mylang_subject_5 = (num)
+        if __mylang_subject_5 == one or __mylang_subject_5 == three or __mylang_subject_5 == to or __mylang_subject_5 == nine:
+            __mylang_match_4 = "odd"
+        elif __mylang_subject_5 == zero or __mylang_subject_5 == two or __mylang_subject_5 == to or __mylang_subject_5 == eight:
+            __mylang_match_4 = "even"
+        return __mylang_match_4
+    even_odd = __mylang_block_3()
+    def __mylang_block_4():
+        __mylang_match_5 = None
+        __mylang_subject_6 = (num)
+        if __mylang_subject_6 == 1 or __mylang_subject_6 == 3 or __mylang_subject_6 == 5 or __mylang_subject_6 == 7 or __mylang_subject_6 == 9:
+            __mylang_match_5 = "odd"
+        elif __mylang_subject_6 == 0 or __mylang_subject_6 == 2 or __mylang_subject_6 == 4 or __mylang_subject_6 == 6 or __mylang_subject_6 == 8:
+            __mylang_match_5 = "even"
+        elif __mylang_subject_6 == one or __mylang_subject_6 == "one" or __mylang_subject_6 == 1 or __mylang_subject_6 == True or __mylang_subject_6 == 1.0:
+            __mylang_match_5 = "that's a one"
+        return __mylang_match_5
+    even_odd = __mylang_block_4()
+    return __mylang_block_4()
+
+main()

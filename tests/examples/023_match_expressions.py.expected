@@ -1,0 +1,38 @@
+def __mylang_irem(a, b):
+    """Nim-style irem: remainder with the sign of the dividend."""
+    return a - __mylang_idiv(a, b) * b
+
+
+def __mylang_idiv(a, b):
+    """Nim-style idiv: integer division truncating toward zero."""
+    q = a // b
+    if q < 0 and q * b != a:
+        q += 1
+    return q
+
+
+def main():
+    __mylang_match_1 = None
+    __mylang_subject_2 = (names)
+    if __mylang_subject_2 == other:
+        __mylang_match_1 = do_this()
+    elif __mylang_subject_2 == one:
+        __mylang_match_1 = do_that()
+    elif __mylang_subject_2 == _:
+        (print("triggered default"))
+        __mylang_match_1 = "default_string"
+    def __mylang_block_3():
+        __mylang_match_4 = None
+        __mylang_subject_5 = (names)
+        if __mylang_subject_5 == other:
+            __mylang_match_4 = do_this()
+        elif __mylang_subject_5 == one:
+            __mylang_match_4 = do_that()
+        elif __mylang_subject_5 == _:
+            (print("triggered default"))
+            __mylang_match_4 = "default_string"
+        return __mylang_match_4
+    a = __mylang_block_3()
+    return __mylang_block_3()
+
+main()

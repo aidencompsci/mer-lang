@@ -1,6 +1,6 @@
 from dataclasses import dataclass as stddls
 from types import GenericAlias
-from typing import Annotated, Literal, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Annotated, Literal, Protocol, runtime_checkable
 
 from lark.ast_utils import AsList as al
 from lark.ast_utils import Ast as at
@@ -38,11 +38,38 @@ class Regex(Protocol):
     def get_regex() -> str: ...
 
 
+class EmitsCode:
+    """Default so a newly added AST node fails on its first compile,
+    never silently emitting nothing."""
+
+    def emit_code(self, ctx: "EmitContext") -> str:  # noqa: ANN101
+        raise NotImplementedError(
+            f"{type(self).__name__} defines no emit_code"
+        )
+
+    def emit_stmt(self, ctx: "EmitContext") -> tuple[list[str], str | None]:
+        """Statement-lowering of this node: returns (lines, value_expr).
+        Default: the node is a pure expression — no lines, itself as the
+        value. Statement-shaped nodes (assignments, if/for, blocks) override
+        to return real lines."""
+        return [], self.emit_code(ctx)
+
+
+if TYPE_CHECKING:
+    from src.codegen.context import EmitContext
+
+
 @stddls(init=False, repr=False)
 class Ident(str, Regex):
     @staticmethod
     def get_regex() -> str:
         return rf"/(?!(?:{restricted_idents})\b)[a-zA-Z_][a-zA-Z_0-9]*/"
+
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ctx.mangled(self)
+
+    def emit_stmt(self, ctx: EmitContext) -> tuple[list[str], str | None]:
+        return [], self.emit_code(ctx)
 
 
 @stddls(init=False, repr=False)
@@ -57,6 +84,12 @@ class FcallIdent(str, Regex):
         # lark breaks lexer ties by terminal priority
         return 2
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ctx.mangled(self)
+
+    def emit_stmt(self, ctx: EmitContext) -> tuple[list[str], str | None]:
+        return [], self.emit_code(ctx)
+
 
 @stddls(init=False, repr=False)
 class StructInitIdent(str, Regex):
@@ -68,12 +101,26 @@ class StructInitIdent(str, Regex):
     def get_priority() -> int:
         return 2
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ctx.mangled(self)
+
+    def emit_stmt(self, ctx: EmitContext) -> tuple[list[str], str | None]:
+        return [], self.emit_code(ctx)
+
 
 @stddls(init=False, repr=False)
 class String(str, Regex):
     @staticmethod
     def get_regex() -> str:
         return r"""/"[^"]*"|'[^']*'/"""
+
+    def emit_code(self, ctx: EmitContext) -> str:
+        # source strings are mylang-quoted already and the quotes are what
+        # Python wants; both quote styles are valid Python
+        return str(self)
+
+    def emit_stmt(self, ctx: EmitContext) -> tuple[list[str], str | None]:
+        return [], self.emit_code(ctx)
 
 
 @stddls(init=False, repr=False)
@@ -82,12 +129,24 @@ class Int(int, Regex):
     def get_regex() -> str:
         return r"/[0-9]+/"
 
+    def emit_code(self, ctx: EmitContext) -> str:
+        return str(self)
+
+    def emit_stmt(self, ctx: EmitContext) -> tuple[list[str], str | None]:
+        return [], self.emit_code(ctx)
+
 
 @stddls(init=False, repr=False)
 class Float(float, Regex):
     @staticmethod
     def get_regex() -> str:
         return r"/[0-9]+\.[0-9]+/"
+
+    def emit_code(self, ctx: EmitContext) -> str:
+        return str(self)
+
+    def emit_stmt(self, ctx: EmitContext) -> tuple[list[str], str | None]:
+        return [], self.emit_code(ctx)
 
 
 @stddls(init=False, repr=False)
@@ -103,6 +162,12 @@ class Bool(Regex):
 
     def __repr__(self) -> str:
         return repr(self.value)
+
+    def emit_code(self, ctx: EmitContext) -> str:
+        return "True" if self.value else "False"
+
+    def emit_stmt(self, ctx: EmitContext) -> tuple[list[str], str | None]:
+        return [], self.emit_code(ctx)
 
 
 @dataclass

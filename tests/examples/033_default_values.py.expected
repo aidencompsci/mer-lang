@@ -1,0 +1,30 @@
+def __mylang_irem(a, b):
+    """Nim-style irem: remainder with the sign of the dividend."""
+    return a - __mylang_idiv(a, b) * b
+
+
+def __mylang_idiv(a, b):
+    """Nim-style idiv: integer division truncating toward zero."""
+    q = a // b
+    if q < 0 and q * b != a:
+        q += 1
+    return q
+
+
+def __mylang_block_1():
+    return "10"
+_mylang_block_1 = __mylang_block_1
+class Default:
+    def __init__(self, value=None, zerodefault=None, nonedefault=None):
+        self.value = value
+        self.zerodefault = zerodefault
+        self.nonedefault = nonedefault
+        if self.value is None:
+            self.value = _mylang_block_1()
+def get_default(self, value=10, othervalue="10"):
+    pass
+def main():
+    default = Default()
+    return Default()
+
+main()

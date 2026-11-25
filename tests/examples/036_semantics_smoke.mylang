@@ -1,0 +1,44 @@
+type Point {
+    x: int,
+    y: int,
+}
+
+fn add(a: int, b: int) int: a + b
+
+fn fib(n: int) int:
+    if n < 2 {
+        n
+    } else {
+        fib(n - 1) + fib(n - 2)
+    }
+
+fn main() {
+    print(add(1, 2))
+    print(fib(10))
+    let p = Point{x: 1, y: 2}
+    print(p.x)
+    p.y = 20
+    p.x += 5
+    print(p.y)
+    print(p.x)
+    let xs = list[1, 2, 3]
+    let total = for xs let n { n }
+    print(total)
+    let doubled = for xs let n { n * 2 }
+    print(doubled)
+    let m = match 2 { case 1 "one" case 2 "two" case other "other" }
+    print(m)
+    let grade = match 85 { case 90,100 "a" case 80,85 "b" case 0 "f" }
+    print(grade)
+    print(map{name: "u", age: "1"})
+    print(set{1, 1, 2})
+    let a, b = pair()
+    print(a)
+    print(b)
+    print(1 == 1)
+    print(not false)
+    print(true and false)
+    print(true or false)
+}
+
+fn pair() (list[int]): list[7, 8]

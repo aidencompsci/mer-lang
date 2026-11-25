@@ -11,6 +11,24 @@ grammar-print:
 test-grammar:
 	PYTHONPATH=. uv run src/cli_grammar.py
 
+compile:
+	PYTHONPATH=. uv run src/cli_codegen.py $(filter-out $@,$(MAKECMDGOALS))
+
+test-compile:
+	PYTHONPATH=. uv run tests/compile_all_examples.py
+
+test-run:
+	PYTHONPATH=. uv run tests/compile_all_examples.py run
+
+test-golden:
+	PYTHONPATH=. uv run tests/compile_all_examples.py golden
+
+update-golden:
+	PYTHONPATH=. uv run tests/compile_all_examples.py update-golden
+
+run:
+	PYTHONPATH=. uv run src/cli_codegen.py $(filter-out $@,$(MAKECMDGOALS)) run
+
 # catch-all: silently accept the extra argument "target" (file.x)
 %:
 	@:

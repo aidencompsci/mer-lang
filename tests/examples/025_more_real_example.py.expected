@@ -1,0 +1,18 @@
+def __mylang_irem(a, b):
+    """Nim-style irem: remainder with the sign of the dividend."""
+    return a - __mylang_idiv(a, b) * b
+
+
+def __mylang_idiv(a, b):
+    """Nim-style idiv: integer division truncating toward zero."""
+    q = a // b
+    if q < 0 and q * b != a:
+        q += 1
+    return q
+
+
+def main():
+    adult_names = names.filter((_.age > 18)).map(_.name).to_title_case().join(", ")
+    return names.filter((_.age > 18)).map(_.name).to_title_case().join(", ")
+
+main()

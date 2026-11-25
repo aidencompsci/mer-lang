@@ -1,0 +1,32 @@
+def __mylang_irem(a, b):
+    """Nim-style irem: remainder with the sign of the dividend."""
+    return a - __mylang_idiv(a, b) * b
+
+
+def __mylang_idiv(a, b):
+    """Nim-style idiv: integer division truncating toward zero."""
+    q = a // b
+    if q < 0 and q * b != a:
+        q += 1
+    return q
+
+
+def main():
+    (1111000001)
+    (1111.00001)
+    (ident)
+    ("string")
+    ('string')
+    (True)
+    (False)
+    ([])
+    ([1])
+    ([1, 2, "string", other, "five", 5, 1])
+    ([[1, 2], [3, 4], "nested"])
+    (set())
+    ({})
+    ({"a": 100, "other": "string"})
+    ({"a": {"b": "nested"}})
+    return {"set", "set"}
+
+main()

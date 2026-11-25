@@ -1,0 +1,89 @@
+def __mylang_irem(a, b):
+    """Nim-style irem: remainder with the sign of the dividend."""
+    return a - __mylang_idiv(a, b) * b
+
+
+def __mylang_idiv(a, b):
+    """Nim-style idiv: integer division truncating toward zero."""
+    q = a // b
+    if q < 0 and q * b != a:
+        q += 1
+    return q
+
+
+class Point:
+    def __init__(self, x=None, y=None):
+        self.x = x
+        self.y = y
+def add(a, b):
+    return (a + b)
+def fib(n):
+    __mylang_if_1 = None
+    if (n < 2):
+        __mylang_if_1 = n
+    else:
+        __mylang_if_1 = (fib((n - 1)) + fib((n - 2)))
+    return __mylang_if_1
+def main():
+    (print(add(1, 2)))
+    (print(fib(10)))
+    p = Point(x=1, y=2)
+    (print(p.x))
+    p.y = 20
+    p.x += 5
+    (print(p.y))
+    (print(p.x))
+    xs = [1, 2, 3]
+    def __mylang_block_1():
+        __mylang_for_2 = None
+        for __mylang_iter_3 in (xs):
+            n = __mylang_iter_3
+            __mylang_for_2 = n
+        return __mylang_for_2
+    total = __mylang_block_1()
+    (print(total))
+    def __mylang_block_2():
+        __mylang_for_3 = None
+        for __mylang_iter_4 in (xs):
+            n = __mylang_iter_4
+            __mylang_for_3 = (n * 2)
+        return __mylang_for_3
+    doubled = __mylang_block_2()
+    (print(doubled))
+    def __mylang_block_3():
+        __mylang_match_4 = None
+        __mylang_subject_5 = (2)
+        if __mylang_subject_5 == 1:
+            __mylang_match_4 = "one"
+        elif __mylang_subject_5 == 2:
+            __mylang_match_4 = "two"
+        elif __mylang_subject_5 == other:
+            __mylang_match_4 = "other"
+        return __mylang_match_4
+    m = __mylang_block_3()
+    (print(m))
+    def __mylang_block_4():
+        __mylang_match_5 = None
+        __mylang_subject_6 = (85)
+        if __mylang_subject_6 == 90 or __mylang_subject_6 == 100:
+            __mylang_match_5 = "a"
+        elif __mylang_subject_6 == 80 or __mylang_subject_6 == 85:
+            __mylang_match_5 = "b"
+        elif __mylang_subject_6 == 0:
+            __mylang_match_5 = "f"
+        return __mylang_match_5
+    grade = __mylang_block_4()
+    (print(grade))
+    (print({"name": "u", "age": "1"}))
+    (print({1, 1, 2}))
+    a, b = pair()
+    (print(a))
+    (print(b))
+    (print((1 == 1)))
+    (print((not False)))
+    (print((True and False)))
+    return print((True or False))
+def pair():
+    return [7, 8]
+
+main()

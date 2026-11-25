@@ -1,0 +1,28 @@
+def __mylang_irem(a, b):
+    """Nim-style irem: remainder with the sign of the dividend."""
+    return a - __mylang_idiv(a, b) * b
+
+
+def __mylang_idiv(a, b):
+    """Nim-style idiv: integer division truncating toward zero."""
+    q = a // b
+    if q < 0 and q * b != a:
+        q += 1
+    return q
+
+
+class Result:
+    def __init__(self, value=None, error=None):
+        self.value = value
+        self.error = error
+def get_result(value_or_not):
+    __mylang_if_1 = None
+    if value_or_not:
+        __mylang_if_1 = Result(value=value_or_not)
+    else:
+        __mylang_if_1 = Result(error=value_or_not)
+    return __mylang_if_1
+def main():
+    pass
+
+main()
