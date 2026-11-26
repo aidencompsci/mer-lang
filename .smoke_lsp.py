@@ -77,6 +77,9 @@ caps = r["result"]["capabilities"]
 sync = caps.get("textDocumentSync")
 print("sync kind:", sync)
 assert sync.get("change") == 1, f"expected Full (change: 1), got {sync}"
+triggers = (caps.get("completionProvider") or {}).get("triggerCharacters")
+print("completion triggers:", triggers)
+assert triggers == ["."], f"expected '.' trigger, got {triggers}"
 assert "hoverProvider" in caps and "definitionProvider" in caps
 assert "referencesProvider" in caps and "completionProvider" in caps
 notify("initialized", {})

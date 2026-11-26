@@ -13,17 +13,15 @@ def __mylang_idiv(a, b):
     return q
 
 
-def int_double(self):
-    return (self * 2)
 def string_add_prefix(self, prefix):
     return (prefix + self)
 def Any_debug(self):
     (print(self))
     return self
+def int_double(self):
+    return (self * 2)
 def main():
-    (print(int_double((5))))
-    (Any_debug(int_double((10))))
-    (print(string_add_prefix("world", "hello ")))
-    return Any_debug(string_add_prefix("mode", "big "))
+    double_five = int_double((5))
+    return double_five
 
 main()

@@ -82,7 +82,13 @@ def hover(ls, params: lsp.HoverParams) -> lsp.Hover | None:
     )
 
 
-@server.feature(lsp.TEXT_DOCUMENT_COMPLETION)
+@server.feature(
+    lsp.TEXT_DOCUMENT_COMPLETION,
+    # the `.` trigger is what makes the client request completions the
+    # moment `.` is pressed — otherwise it only asks on identifier chars,
+    # so the full member list never pops at the dot
+    lsp.CompletionOptions(trigger_characters=["."]),
+)
 def completion(ls, params: lsp.CompletionParams) -> lsp.CompletionList | None:
     doc = _doc(params)
     if doc is None:

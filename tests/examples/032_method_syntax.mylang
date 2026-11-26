@@ -1,4 +1,4 @@
-type User { age: int, }
+type User { age: int, name: string }
 
 fn get_age(self: User): self.age
 

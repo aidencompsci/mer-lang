@@ -16,6 +16,7 @@ def __mylang_idiv(a, b):
 @dataclass(slots=True)
 class User:
     age: Any = None
+    name: Any = None
     def get_age(self):
         return self.age
     @classmethod
@@ -23,7 +24,8 @@ class User:
         return User(age)
 def main():
     user = User.new(10)
+    (print(user))
     age = user.get_age()
-    return age
+    return print(age)
 
 main()
