@@ -1,5 +1,6 @@
 from src.ast_models import Start
 from src.grammar import get_grammer
+from src.positions import PositionMap
 
 
 def parse_string(string: str) -> Start:
@@ -23,3 +24,15 @@ def parse_file(filename: str) -> Start:
     # print(f"{contents=}")
     result = parse_string(contents)
     return result
+
+
+def parse_string_with_positions(string: str) -> tuple[Start, PositionMap]:
+    """The LSP path (docs/plans/lsp.md L-1): same parse as parse_string,
+    plus the id(node) -> Span side-map for every constructed node."""
+    return get_grammer().parse_with_positions(string)
+
+
+def parse_file_with_positions(filename: str) -> tuple[Start, PositionMap]:
+    with open(filename, "r") as file:
+        contents = file.read()
+    return parse_string_with_positions(contents)

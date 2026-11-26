@@ -20,6 +20,12 @@ test-compile:
 test-infer:
 	PYTHONPATH=. uv run tests/infer_all_examples.py
 
+test-positions:
+	PYTHONPATH=. uv run tests/positions_test.py
+
+test-lsp:
+	PYTHONPATH=. uv run tests/lsp_queries_test.py
+
 test-run:
 	PYTHONPATH=. uv run tests/compile_all_examples.py run
 

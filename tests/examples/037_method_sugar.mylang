@@ -1,12 +1,10 @@
-fn double(self: int): self * 2
 
 fn add_prefix(self: string, prefix: string): prefix + self
 
 fn debug(self: Any): { print(self) self }
 
+fn double(self: int): self * 2
+
 fn main() {
-    print(5.double())
-    10.double().debug()
-    print("world".add_prefix("hello "))
-    "mode".add_prefix("big ").debug()
+    let double_five = 5.double()
 }

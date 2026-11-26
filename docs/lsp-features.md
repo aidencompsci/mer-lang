@@ -1,0 +1,50 @@
+# LSP feature support
+
+A running checklist of what `src/lsp/server.py` (`python -m src.lsp.server`,
+stdio) answers today. Details and decisions live in [the plan](plans/lsp.md);
+this file is the at-a-glance state.
+
+## Currently supported
+
+- [x] **hover** — on a name: `` ```mylang `` fenced `name: Type`
+  (`user: User`, `get_age: fn(User) int`); on any other expression: its
+  inferred type (`int` on a literal). Falls back to the symbol kind when
+  no type is inferred. `Unknown`/untyped → no hover.
+- [x] **member completion** — after `.`: the receiver type's fields +
+  attached methods (`user.` → `age`, `get_age`); primitive receivers get
+  their FREE methods (`5.` → `double`). Mid-typing works (`user.|`,
+  `user.|ag`) via the prefix-parse repair (see plan). Only triggers
+  after `.` — no identifier-list completion.
+- [x] **go-to-definition** — on a name: the source location of its
+  defining symbol. Works from use sites *and* definition sites.
+- [x] **find references** — on a name: every location resolving to the
+  same symbol, definition site included (LSP convention).
+- [x] **document sync** — `Full` sync: the document is re-parsed,
+  re-correlated, re-resolved, and re-inferred whole on every
+  open/change/close notification. No incremental anything.
+- [x] **error tolerance** — a document whose text fails to parse yields
+  the empty document; all queries over it return `None`/`[]` without
+  raising. The server never crashes on broken text.
+
+## Not yet supported
+
+- [ ] **diagnostics** — `type_errors` from inference are collected but
+  not published. TI-5 (opt-in, behind a `workspace/configuration`
+  flag) is the plan; it will be the only change to `server.py`.
+- [ ] **identifier-list completion** — completing bare names from
+  scope symbols. Deferred (plan decision #4).
+- [ ] **signature help** — `FuncType.params` already carries what it
+  needs; the handler just doesn't exist yet. Deferred.
+- [ ] **incremental sync / range edits** — whole-text rebuild only;
+  fine at corpus scale, revisit if files grow.
+- [ ] **Earley editor path** — the error-tolerant grammar-as-data parse
+  (codegen.md) for half-written files; broken text currently yields the
+  empty document rather than partial answers.
+
+## Testing
+
+The query core (everything except the wire handlers) is exercised by
+`make test-lsp` — no pygls import needed. Correlation by
+`make test-positions`. Editor smoke: point Neovim
+(`vim.lsp.config`/`vim.lsp.enable`, `filetypes = { "mylang" }`) at
+`python -m src.lsp.server` over stdio.

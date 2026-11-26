@@ -96,6 +96,11 @@ class TypedModule:
     # id(node) -> message; recorded from day one but published to LSP only
     # behind a flag (decision #6) — corpus noise makes on-by-default wrong
     type_errors: Mapping[int, str]
+    # the LSP's member completion reads these (docs/plans/lsp.md L-2):
+    # id(type symbol) -> its definition node, and id(type symbol) ->
+    # {field name: TypeExpr} from the definition's property annotations
+    def_nodes: Mapping[int, object] = field(default_factory=dict)
+    field_types: Mapping[int, Mapping[str, TypeExpr]] = field(default_factory=dict)
 
 
 @dataclass
@@ -247,7 +252,13 @@ def infer(module, resolved: ResolvedModule) -> TypedModule:
         if isinstance(item, FunctionDefinition):
             _infer_function(acc, item)
 
-    return TypedModule(acc.resolved, acc.expr_types, acc.type_errors)
+    return TypedModule(
+        acc.resolved,
+        acc.expr_types,
+        acc.type_errors,
+        acc.def_nodes,
+        acc.field_types,
+    )
 
 
 def _infer_function(acc: _Acc, fn: FunctionDefinition) -> None:

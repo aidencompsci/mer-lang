@@ -1,10 +1,12 @@
 # LSP plan
 
-Status: planned, not implemented. This document is the TI-4 milestone of
-[the type-inference plan](type-inference.md) — its pay-off layer — plus the
-`positions.py` correlation it depends on (codegen plan M7). Everything
-below rides on passes that already exist and are already tested:
-`resolve`, `infer`, and the side-map pattern they share.
+Status: **implemented** — L-1/L-2/L-3 all landed (`src/positions.py`
+correlation, `src/lsp/{documents,queries,server}.py`,
+`tests/positions_test.py`, `tests/lsp_queries_test.py`,
+`make test-positions`, `make test-lsp`). This document was the TI-4
+milestone of [the type-inference plan](type-inference.md) — its pay-off
+layer — plus the `positions.py` correlation it depends on (codegen plan
+M7). TI-5 (opt-in diagnostics) remains pending.
 
 ## Goal
 
@@ -56,50 +58,53 @@ nonexistent meta) when a rule matched no tokens — e.g.
 `generics_definition` on a non-generic `fn` — those correlate to a span
 covering zero tokens and are simply never hit by a cursor inside them.
 
-### The correlation mechanism
+### The correlation mechanism (as landed)
 
 The transformer (`ast_utils.create_transformer`) is what turns raw into
 transformed, bottom-up: each `Ast` subclass gets a `snake_case` callback
 (`v_args(inline=True)` → `cls(*children)`), each `AsList` subclass packs
-children into a list, and terminal types (`IDENT`, `INT`, …) map their
-`Token` to `Ident`, `Int`, ….
+children into a list (`cls(children)`), and terminal types (`IDENT`,
+`INT`, …) map their `Token` to `Ident`, `Int`, …. The callbacks land as
+`_VArgsWrapper` objects carrying a `visit_wrapper` attribute — which is
+why `parse_with_positions` builds a *fresh* transformer (the cached one's
+callbacks must not be re-wrapped in place per parse; wrapping mutates the
+same `_VArgsWrapper` slot).
 
-**The trick:** the transformer callbacks are just methods on a plain
+**The trick:** the transformer callbacks are just attributes on the
 `Transformer` object — and `Transformer._call_userfunc` looks them up with
-`getattr(self, tree.data)`. A *recording subclass* can wrap each callback:
-transform children as usual, then record `spans[id(new_node)] = span_from(raw_tree.meta)`
+`getattr(self, tree.data)`. A recording pass can *re-wrap* each callback:
+call through to the original, then record the constructed value's span
 before returning it. Terminal callbacks (`IDENT` → `Ident`, a plain
 `str` subclass) wrap the same way with the token's own coordinates.
 
-Concretely, a `PositionRecorder(ToAst)` subclass:
+Concretely, the recorder that landed:
 
 ```python
-class PositionRecorder(ToAst):
-    """ToAst, but every constructed node also records its raw-tree span
-    into `spans` — the correlation LSP needs (codegen plan M7)."""
-    def __init__(self):
+class PositionRecorder:
+    def __init__(self) -> None:
         self.spans: dict[int, Span] = {}
 
-    # wrap every Ast subclass callback the transformer machinery uses
+    def wrap_terminal(self, callback) -> Callable: ...  # record token span
+    def wrap_rule(self, callback, inline: bool) -> Callable: ...  # union of children
 ```
 
-Built generically — the same reflection `create_transformer` uses
-(`getmembers` of the module, `issubclass(obj, Ast)`) can *re-wrap* each
-callback after `create_transformer(ast_models, PositionRecorder())` has
-set it — no per-node hand-written wrapper, so a newly added AST node gets
-positions for free, which is the same guarantee grammar generation gives.
+driven from `grammar.py`'s `_wrap_recorder`, which mirrors
+`create_transformer`'s own `getmembers` walk (`camel_to_snake` name per
+`Ast` subclass; `inline=not issubclass(cls, AsList)`; terminal callbacks
+by their `ToAst` class-attribute names) — no per-node hand-written
+wrapper, so a newly added AST node gets positions for free, which is the
+same guarantee grammar generation gives. The recorder is *not* a
+`ToAst` subclass: it wraps the already-built transformer's callbacks in
+place, and `parse_with_positions` builds a fresh transformer per call
+(the cached plain `parse` transformer stays untouched).
 
-**Open risk (flagged, not blocking):** `AsList` subclasses instantiate
-with the children *as a list* — a fresh `list` object each time, not a
-node — and `at` (single-child) classes may pass a child through
-*unchained* (e.g. an `Expression` wrapping one `InfixOperatorExpression`
-is a new node, but a rule whose callback *returns* an existing child
-keeps that child's identity, not a copy). The recorder must therefore
-record the span of the *constructed* object only when construction
-happened in the callback, and derive nested spans from the raw tree
-walk, not from assumption. The milestone has a checkpoint test (below)
-that every `Ident` in a parsed module has a non-empty span — identity
-edge cases surface there, not in the LSP.
+**The `AsList` wrinkle (flagged, landed as union-of-children):** an `al`
+callback receives the children *as a list* — not nodes — so a tree node's
+span cannot come from its own token coordinates (LALR `Tree.meta` stays
+empty) and is instead the union of its already-recorded children's spans,
+computed bottom-up. Rules matching zero tokens get no span (never
+cursor-hit); the checkpoint test proves the pairing is right: every
+name's span slices out of the source as exactly that name's string.
 
 **`Grammar.parse` gains a sibling:**
 
@@ -141,12 +146,12 @@ priced this ("cheap enough to redo on every keystroke for corpus-sized
 files"). Full sync (`TextDocumentSyncKind.Full`) — the client sends whole
 text every change; no need for range edits.
 
-Error tolerance: a document whose text fails to parse raises out of
-`parse_string`; the document store catches that, keeps the old document
-(if any — first open of a broken file yields an *empty* placeholder), and
-serves empty answers (`None`/`[]`) from it until the next change fixes
-the syntax. Hover/completion/def/references on a placeholder never
-raise — that is their contract, and the query suite tests it. The generated
+Error tolerance: a document whose text fails to parse yields the *empty*
+document (`module=None`, no spans, empty maps) — the store builds it on
+open/change of broken text, and every query over it returns `None`/`[]`
+without raising. That is the placeholder contract, and the query suite
+tests it. (The build catches the parse exception; it does not keep the
+previous document — a rebuild is a rebuild.) The generated
 grammar-as-data trick (rebuilding the same grammar string with
 `parser="earley"` for the editor path — codegen.md's "grammar-as-data
 pays off a second time") is noted as a *future* upgrade, not v1: LALR
@@ -165,15 +170,19 @@ def node_at(doc: Document, pos: Position) -> Ast | None
     # (Ident/FcallIdent/StructInitIdent) over their ancestors
 
 def symbol_at(doc: Document, pos: Position) -> Symbol | None
-    # node_at → references[id(node)]; None if the node is a
-    # definition *name* (definitions aren't in `references`)
+    # node_at → references[id(node)] *or* definitions[id(node)] — uses and
+    # fn-def names live in references; every other definition site (let
+    # bindings, type names, args) only in definitions
 
-def definition_location(doc: Document, sym: Symbol) -> Location | None
-    # the symbol's defining node's span — via definitions/def_nodes;
-    # a LOCAL's defining node is its let/arg/match-bind site
+def definition_location(doc: Document, sym: Symbol) -> Span | None
+    # the symbol's defining name node's span — Symbol.node *is* that node
 
-def references_of(doc: Document, sym: Symbol) -> list[Location]
-    # scan references for every name node resolving to sym
+def references_of(doc: Document, sym: Symbol) -> list[Span]
+    # every name node whose symbol (references-or-definitions) is sym;
+    # definition site included (LSP convention)
+
+def hover_markup(doc: Document, pos: Position) -> str | None
+def member_completions(doc: Document, pos: Position) -> list[str]
 ```
 
 `node_at` is the one real algorithm: spans nest (an `Expression` contains
@@ -181,6 +190,13 @@ its `InfixOperatorExpression` contains its `Ident`s), so the innermost
 containing span wins, with ties broken toward name nodes. A linear scan
 over `positions.spans` is fine at corpus scale — no interval tree in v1,
 but the doc should say so explicitly rather than leave it implied.
+
+`member_completions` repairs the text before re-parsing: `user.|` and
+`user.|ag` cannot parse, so the partial word after the last `.` before the
+cursor is dropped, the line cut at the `.`, and the *repaired* document's
+maps answer — member lookup reads `field_types`/`methods` keyed by the
+repaired parse's symbol ids, so the members must be read off the repaired
+document, not the original.
 
 ## Handlers
 
@@ -218,10 +234,10 @@ later).
 
 | feature | reads | notes |
 |---|---|---|
-| hover | `references` → `symbol.type_`; fallback `expr_types[id(node)]` | `format_type`; `?` renders as no type (`None` hover) |
-| member completion | receiver = node just before the `.`; its `expr_types` entry → fields via the def's annotations, methods via `methods` (`INSTANCE` + `CLASS`; FREE only for primitive receivers) | `TypeRef` → definition's fields + methods; `Primitive` → FREE methods named for that primitive; anything else → `[]` |
-| go-to-definition | `references[id(node)]` → its `Symbol` → defining node span | a definition-site name node resolves in `references` too (name → its own symbol) — verify in the checkpoint test, not assumed |
-| references | reverse of `references` | include the definition site itself as a reference (LSP convention) |
+| hover | `references` *or* `definitions` → `symbol.type_` (kind as fallback); else `expr_types[id(node)]` | `format_type`; `Unknown` renders as kind-only / no hover |
+| member completion | repaired prefix-parse; receiver = innermost typed expr ending at the `.` → `typed.field_types` + `resolved.methods` (`INSTANCE` + `CLASS`; FREE only for primitive receivers) | `TypeRef` → definition's fields + methods; `Primitive` → FREE methods named for that primitive; anything else → `[]` |
+| go-to-definition | `symbol_at` → its `Symbol` → `Symbol.node`'s span | works from definition sites too (both maps consulted) |
+| references | every name node whose `symbol_at` result `is` the symbol | definition site included (LSP convention) |
 
 ### Markup
 
@@ -235,15 +251,18 @@ everywhere, no client-side setup needed.
 
 ```
 src/
-  positions.py            # + PositionRecorder + correlate(); existing types unchanged
+  positions.py            # Span/Position/PositionMap + PositionRecorder
+  grammar.py              # + Grammar.parse_with_positions + _wrap_recorder
   parsing.py              # + parse_*_with_positions
   lsp/
-    __init__.py           # exports LanguageServer factory: build_server() -> LanguageServer
-    documents.py          # Document, DocumentStore
-    queries.py            # node_at, symbol_at, definition_location, references_of
-    server.py             # LanguageServer + @feature handlers
+    __init__.py           # empty (package marker)
+    documents.py          # Document, build_document, DocumentStore
+    queries.py            # node_at, symbol_at, hover_markup,
+                          # definition_location, references_of, member_completions
+    server.py             # LanguageServer + @feature handlers, stdio entry
 tests/
-  lsp_queries_test.py     # the checkpoint suite (see Tests)
+  positions_test.py       # the L-1 checkpoint suite
+  lsp_queries_test.py     # the L-2/L-3 feature suite
 examples/                 # untouched — LSP adds no corpus files, no goldens
 ```
 
@@ -304,18 +323,27 @@ same as every prior milestone.
 
 ## Milestones
 
-- **L-1 — Correlation (`positions.py` real).** `PositionRecorder`,
-  `parse_*_with_positions`, `positions_test.py` green, plain `parse`
-  byte-identical (`make grammar-print`, `make test`, `test-compile`,
-  `test-golden` unchanged). *This is codegen plan M7, landing here.*
-- **L-2 — Document store + queries.** `documents.py`, `queries.py`,
-  `lsp_queries_test.py` green. No server yet — queries testable bare.
-- **L-3 — Server.** `server.py` handlers over `queries`, `build_server`,
-  stdio entrypoint. Manual smoke: point an editor at
-  `python -m src.lsp.server` (or a headless client script in the test
-  suite if pygls's testing utilities make it cheap) and hover on a corpus
-  file. CI-style verification is the query suite; editor smoke is the
-  user's.
+- **L-1 — Correlation (`positions.py` real).** ✅ Done. `PositionRecorder`
+  (`wrap_terminal`/`wrap_rule`, driven from `grammar.py`'s
+  `_wrap_recorder` mirroring `create_transformer`'s walk),
+  `Grammar.parse_with_positions`, `parsing.parse_*_with_positions`,
+  `tests/positions_test.py` green (every name's span slices to its own
+  string, corpus-wide; positions path equals plain parse).
+- **L-2 — Document store + queries.** ✅ Done. `documents.py` (`Document`,
+  `build_document`, `DocumentStore`), `queries.py` (`node_at`,
+  `symbol_at` consulting both `references` *and* `definitions` — non-fn
+  definition sites aren't references; `hover_markup`,
+  `definition_location`, `references_of`, `member_completions` with the
+  prefix-parse repair). `TypedModule` grew `def_nodes`/`field_types`
+  fields (frozen from infer's `_Acc`) so member lookup doesn't reach into
+  infer's privates. `lsp_queries_test.py` green.
+- **L-3 — Server.** ✅ Done. `server.py`: pygls 2.x `LanguageServer`,
+  lsprotocol types, stdio (`python -m src.lsp.server`), `build_server`.
+  Verified with a headless JSON-RPC smoke: initialize capabilities
+  advertise hover/definition/references/completion with Full sync
+  (`change: 2`), and all four features answer correctly over the wire.
+  `test-lsp` is the query suite (no pygls import); the editor smoke is
+  the user's.
 
 ## Decisions register
 

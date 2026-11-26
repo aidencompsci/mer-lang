@@ -1,3 +1,4 @@
+import inspect
 import re
 
 from annotationlib import ForwardRef
@@ -7,6 +8,8 @@ from types import GenericAlias, NoneType
 from typing import Any, Literal, TypeIs, Union, cast, get_args, get_origin
 
 from lark import Lark, Transformer, ast_utils
+from lark.ast_utils import Ast
+from lark.ast_utils import camel_to_snake
 from typing_extensions import _AnnotatedAlias
 
 from src import ast_models
@@ -14,6 +17,7 @@ from src.ast_models import (
     Start,
 )
 from src.ast_primitives import Ident, NonEmptyRepeater, OneOrMoreOf, Regex, Repeater
+from src.positions import PositionMap, PositionRecorder
 from src.py_ast_reflection import PyFieldDefinition, get_class_fields
 
 constants = r"""
@@ -353,6 +357,43 @@ class Grammar:
     def parse(self, text: str) -> Start:
         tree = self._parser.parse(text)
         return cast(Start, self._transformer.transform(tree))
+
+    def parse_with_positions(self, text: str) -> tuple[Start, PositionMap]:
+        """Parse and correlate: same nodes as `parse` (the recording
+        transformer wraps the same ToAst callbacks; construction is
+        untouched), plus a PositionMap for every constructed node."""
+        tree = self._parser.parse(text)
+        transformer = ast_utils.create_transformer(
+            ast_models, ast_models.ToAst()
+        )
+        recorder = PositionRecorder()
+        _wrap_recorder(recorder, transformer)
+        module = cast(Start, transformer.transform(tree))
+        return module, PositionMap(recorder.spans)
+
+
+def _wrap_recorder(recorder: PositionRecorder, transformer: Transformer) -> None:
+    """Re-wrap every callback create_transformer installed (docs/plans/lsp.md
+    L-1): one rule callback per Ast subclass of ast_models (camel_to_snake
+    name; `at` classes inline-unpacked, `al` classes list-fed) plus the
+    terminal callbacks from ToAst's class attributes (IDENT, INT, ...).
+    Mirrors create_transformer's own getmembers walk so a newly added AST
+    node records spans for free."""
+    from lark.ast_utils import AsList
+
+    for name, obj in inspect.getmembers(ast_models, lambda o: inspect.isclass(o)):
+        if name.startswith("_") or not issubclass(obj, Ast):
+            continue
+        cb_name = camel_to_snake(name)
+        cb = getattr(transformer, cb_name, None)
+        if cb is None or not callable(cb):
+            continue
+        setattr(transformer, cb_name, recorder.wrap_rule(cb, inline=not issubclass(obj, AsList)))
+    for ttype in ("IDENT", "FCALLIDENT", "STRUCTINITIDENT", "INT", "FLOAT", "STRING", "BOOL"):
+        cb = getattr(transformer, ttype, None)
+        if cb is None or not callable(cb):
+            continue
+        setattr(transformer, ttype, recorder.wrap_terminal(cb))
 
 
 @cache
