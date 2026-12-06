@@ -9,5 +9,4 @@ fn main() {
     print(user)
     let age = user.get_age()
     print(age)
-
 }
