@@ -31,9 +31,13 @@ this file is the at-a-glance state.
 
 ## Not yet supported
 
-- [ ] **diagnostics** — `type_errors` from inference are collected but
-  not published. TI-5 (opt-in, behind a `workspace/configuration`
-  flag) is the plan; it will be the only change to `server.py`.
+- [x] **diagnostics (opt-in)** — `type_errors` from inference, published
+  as `textDocument/publishDiagnostics` only when the client sets
+  `mylang.diagnostics: true` via `workspace/configuration`. Read lazily
+  at first `didOpen`, reread on `didChangeConfiguration`; flipping off
+  publishes `[]` to clear. Off by default — the corpus's torture file
+  (`017`) deliberately contains arity errors. See [the diagnostics
+  plan](plans/diagnostics.md) (TI-5).
 - [ ] **identifier-list completion** — completing bare names from
   scope symbols. Deferred (plan decision #4).
 - [ ] **signature help** — `FuncType.params` already carries what it

@@ -1,8 +1,11 @@
 # Type inference plan
 
-Status: **TI-1 through TI-3 implemented** (`src/codegen/types.py`,
-`src/codegen/infer.py`, `tests/infer_all_examples.py`, `make test-infer`);
-TI-4/TI-5 pending. This document sketches a *semantic*
+Status: **all milestones implemented** — TI-1 through TI-3
+(`src/codegen/types.py`, `src/codegen/infer.py`,
+`tests/infer_all_examples.py`, `make test-infer`); TI-4 (the [LSP
+plan](lsp.md) — hover/completion/definition/references, all landed);
+TI-5 (opt-in diagnostics — [the diagnostics plan](diagnostics.md)).
+This document sketches a *semantic*
 inference layer — answering "what type is this expression / this local?"
 — on top of the existing resolver. It is the engine the LSP needs for
 typed hover and member completion. It does **not** touch emission *for
@@ -278,9 +281,11 @@ regression bar for every milestone), plus the new infer suite.
 - **TI-4 — LSP wiring** (blocked on pygls + positions.py): hover,
   member completion. `TypedModule` carried in the document state next to
   `Start` / `PositionMap` / `ResolvedModule`.
-- **TI-5 — opt-in diagnostics.** publish `type_errors` behind a client
-  configuration flag. (`type_errors` itself is already recorded — bad
-  field access, call arity mismatch.)
+- **TI-5 — opt-in diagnostics.** ✅ Done. `type_diagnostics`
+  (queries.py) + flag-gated publishing (server.py), behind a
+  `workspace/configuration` flag — see [the diagnostics
+  plan](diagnostics.md), corpus-audited (3 real errors corpus-wide,
+  all in the deliberate torture file 017).
 
 ## Decisions register
 

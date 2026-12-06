@@ -167,6 +167,33 @@ def references_of(doc: Document, sym: Symbol) -> list[Span]:
     return out
 
 
+# ------------------------------------------------------------- diagnostics
+
+def type_diagnostics(doc: Document) -> list[tuple[Span, str]]:
+    """(span, message) per recorded type error, sorted by position — the
+    diagnostic set for TI-5 (docs/plans/diagnostics.md). All of
+    `typed.type_errors`, unfiltered (decision #7: the corpus audit found
+    only real errors, so no suppression list); the empty document answers
+    [] without raising (the placeholder contract). `err()` records by
+    id(node), so the walk goes over the tree's own nodes."""
+    out: list[tuple[Span, str]] = []
+    if doc.module is None:
+        return out
+    for node in iter_nodes(doc.module):
+        message = doc.typed.type_errors.get(id(node))
+        if message is None:
+            continue
+        span = doc.positions.span_for(node)
+        if span is None:
+            # both current err() sites pass name terminals (always
+            # spanned), but a future site on a no-token rule must not
+            # break the server — skip, never raise
+            continue
+        out.append((span, message))
+    out.sort(key=lambda s: (s[0].start.line, s[0].start.column))
+    return out
+
+
 # ------------------------------------------------------------- completion
 
 def member_completions(doc: Document, pos: Position) -> list[str]:

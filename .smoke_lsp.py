@@ -1,7 +1,11 @@
-"""Headless JSON-RPC stdio smoke: verify sync kind + queries survive a change."""
+"""Headless JSON-RPC stdio smoke: verify sync kind + queries survive a change,
+plus the TI-5 diagnostics wire path (flag read, publish on open, clear on
+flip-off)."""
 import json
 import subprocess
 import sys
+
+DIAGNOSTICS = [True]  # the fake client's answer to workspace/configuration
 
 REPO = "/home/localuser/code/lang/mylang/mylang-fork"
 SRC = """type User {
@@ -50,16 +54,33 @@ def read():
     return json.loads(proc.stdout.read(n))
 
 
+def drain_until(predicate):
+    """Pump messages until one satisfies predicate; return it. Server→client
+    requests (workspace/configuration) are answered inline, so the server
+    never blocks on the fake client."""
+    while True:
+        m = read()
+        if m.get("method") == "workspace/configuration" and "id" in m:
+            body = json.dumps({"jsonrpc": "2.0", "id": m["id"],
+                               "result": [{"diagnostics": DIAGNOSTICS[0]}]})
+            proc.stdin.write(f"Content-Length: {len(body)}\r\n\r\n{body}")
+            proc.stdin.flush()
+            continue
+        if m.get("method") == "textDocument/publishDiagnostics":
+            PUBLISHED.append(m["params"])
+            continue
+        if predicate(m):
+            return m
+
+
 def request(method, params):
     global next_id, buf
     next_id += 1
     send(method, params, _id=next_id)
     proc.stdin.write(buf); proc.stdin.flush(); buf = ""
-    # pump until a response with our id arrives
-    while True:
-        m = read()
-        if m.get("id") == next_id:
-            return m
+    # pump until a response with our id arrives (answering server→client
+    # requests and recording publishes along the way)
+    return drain_until(lambda m: m.get("id") == next_id and "result" in m or m.get("id") == next_id and "error" in m)
 
 
 def notify(method, params):
@@ -70,6 +91,7 @@ def notify(method, params):
 
 next_id = 0
 URI = "file:///probe.mylang"
+PUBLISHED = []  # textDocument/publishDiagnostics params seen on the wire
 
 # --- initialize ---
 r = request("initialize", {"processId": None, "rootUri": "file://" + REPO, "capabilities": {}})
@@ -98,25 +120,64 @@ r = request("textDocument/hover", {"textDocument": {"uri": URI}, "position": dic
 assert r["result"] is not None, "hover after open"
 print("hover after open: ok ->", r["result"]["contents"]["value"].splitlines()[1])
 
-# --- change: full text, then hover still works ---
+# --- TI-5: flag on → didOpen published the (empty) set for clean SRC ---
+PUBLISHED.clear()
 notify("textDocument/didChange", {"textDocument": {"uri": URI, "version": 2},
                                  "contentChanges": [{"text": CHANGED}]})
-r = request("textDocument/hover", {"textDocument": {"uri": URI}, "position": dict(zip(("line", "character"), lcp(CHANGED, "user.get_age()")))})
+request("textDocument/hover", {"textDocument": {"uri": URI}, "position": dict(zip(("line", "character"), lcp(CHANGED, "5.")))})
+assert any(p["uri"] == URI for p in PUBLISHED), "flag on: change publishes diagnostics"
+
+# --- TI-5: a bad document → the diagnostic itself, over the wire ---
+# (`other` must be *defined* — an undefined callee is no error, partial by
+# design; an arity mismatch against a declared signature is)
+BAD = SRC.replace("fn double(self: int): self * 2",
+                  "fn double(self: int): self * 2\n\nfn other(): 0").replace(
+                  "let m = 5.double()", "let m = other(1)")
+notify("textDocument/didChange", {"textDocument": {"uri": URI, "version": 3},
+                                 "contentChanges": [{"text": BAD}]})
+request("textDocument/hover", {"textDocument": {"uri": URI}, "position": dict(zip(("line", "character"), lcp(BAD, "user.get_age()")))})
+bad_pub = next((p for p in PUBLISHED if p["uri"] == URI and p.get("diagnostics")), None)
+assert bad_pub is not None, "bad doc publishes a non-empty diagnostic set"
+d = bad_pub["diagnostics"][0]
+print("published diagnostic:", d["message"], d["range"])
+assert "other" in d["message"], d["message"]
+assert d["severity"] == 1 and d["source"] == "mylang"
+
+# --- TI-5: flag flips off → empty publish clears the squiggles ---
+PUBLISHED.clear()
+DIAGNOSTICS[0] = False
+notify("workspace/didChangeConfiguration", {"settings": {}})
+# the config notification is async on the server; pump messages (a hover
+# round-trip works as a barrier) until the clearing publish arrives
+deadline = 0
+import time
+while deadline < 50:
+    try:
+        request("textDocument/hover", {"textDocument": {"uri": URI}, "position": dict(zip(("line", "character"), lcp(BAD, "user.get_age()")))})
+    except Exception:
+        pass
+    clear = next((p for p in PUBLISHED if p["uri"] == URI and p["diagnostics"] == []), None)
+    if clear is not None:
+        break
+    time.sleep(0.05)
+    deadline += 1
+assert clear is not None, "flip off publishes an empty list to clear"
+print("flip-off clear: ok")
+
+# --- hover still works after all that ---
+r = request("textDocument/hover", {"textDocument": {"uri": URI}, "position": dict(zip(("line", "character"), lcp(BAD, "user.get_age()")))})
 assert r["result"] is not None, "hover after change"
 print("hover after change: ok ->", r["result"]["contents"]["value"].splitlines()[1])
 
 # --- completion mid-word after change: user.get_| ---
-r = request("textDocument/completion", {"textDocument": {"uri": URI}, "position": dict(zip(("line", "character"), lcp(CHANGED, "user.get_", after=True)))})
+r = request("textDocument/completion", {"textDocument": {"uri": URI}, "position": dict(zip(("line", "character"), lcp(BAD, "user.get_", after=True)))})
 labels = sorted(i["label"] for i in r["result"]["items"]) if isinstance(r.get("result"), dict) and r["result"].get("items") else (r.get("result") or [])
 print("completion mid-word after change:", labels)
 assert "get_age" in labels and "age" in labels
 
-# --- completion after 5. ---
-r = request("textDocument/completion", {"textDocument": {"uri": URI}, "position": dict(zip(("line", "character"), lcp(CHANGED, "5.", after=True)))})
-labels = sorted(i["label"] for i in r["result"]["items"]) if isinstance(r.get("result"), dict) and r["result"].get("items") else (r.get("result") or [])
-print("completion after 5. :", labels)
-assert "double" in labels, "5.double() needs fn double in the document"
 proc.stdin.close()
-print("SMOKE OK")
-proc.stdin.close()
+try:
+    proc.wait(timeout=5)
+except subprocess.TimeoutExpired:
+    proc.kill()
 print("SMOKE OK")

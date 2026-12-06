@@ -1,12 +1,28 @@
-"""The pygls server (docs/plans/lsp.md L-3).
+"""The pygls server (docs/plans/lsp.md L-3, docs/plans/diagnostics.md TI-5).
 
 Handlers stay one-liners over the query core (queries.py); all logic lives
 there so it stays testable without pygls attached. Full sync — every
 didChange rebuilds the document whole (decision #2); parse failures yield
 the empty document and empty answers, never raise (decision #3).
 
+Diagnostics (TI-5): the inference pass's `type_errors`, published as
+`textDocument/publishDiagnostics` **only when the client opts in** via
+`workspace/configuration` — section `"mylang"`, key `diagnostics` (bool),
+off by default (diagnostics.md decision #1/#2). The flag is read lazily at
+the first didOpen and reread on `workspace/didChangeConfiguration`; every
+failure mode (timeout, missing key, non-bool) means off — the server never
+crashes over a preference.
+
+The flag-reading handlers are *async*: a sync handler in pygls 2.x runs on
+the event loop, where a blocking `Future.result()` would deadlock the
+server-to-client `workspace/configuration` request — `await` on the async
+variant instead (diagnostics.md decision #2's mechanism, corrected from
+the plan's draft).
+
 Run over stdio: `python -m src.lsp.server`.
 """
+
+import asyncio
 
 from lsprotocol import types as lsp
 from pygls.lsp.server import LanguageServer
@@ -18,6 +34,7 @@ from src.lsp.queries import (
     member_completions,
     references_of,
     symbol_at,
+    type_diagnostics,
 )
 from src.positions import Position, Span
 
@@ -32,6 +49,70 @@ server = LanguageServer(
 
 def _doc(params) -> object | None:
     return STORE.get(params.text_document.uri)
+
+
+# ------------------------------------------------------------- diagnostics
+
+DIAGNOSTICS_FLAG = object()  # sentinel: not yet read from the client
+_diagnostics_on: object = DIAGNOSTICS_FLAG  # or True/False once read
+
+
+async def _read_diagnostics_flag(ls: LanguageServer) -> bool:
+    """The opt-in flag, straight from the client — False on every failure
+    mode (diagnostics.md decision #2). Async: pygls 2.x runs sync handlers
+    on the event loop, where waiting on the response Future would deadlock;
+    `workspace_configuration_async` is the awaitable form."""
+    try:
+        result = await asyncio.wait_for(
+            ls.workspace_configuration_async(
+                lsp.ConfigurationParams([lsp.ConfigurationItem(section="mylang")])
+            ),
+            timeout=5.0,
+        )
+        section = result[0] if result else None
+        return section.get("diagnostics") is True if isinstance(section, dict) else False
+    except Exception:
+        return False
+
+
+def _diagnostics_for(doc) -> list[lsp.Diagnostic]:
+    """The document's current recorded type errors, as wire Diagnostics
+    (severity Error, source "mylang" — diagnostics.md decision #5)."""
+    return [
+        lsp.Diagnostic(
+            range=lsp.Range(
+                start=lsp.Position(line=span.start.line, character=span.start.column),
+                end=lsp.Position(line=span.end.line, character=span.end.column),
+            ),
+            message=message,
+            severity=lsp.DiagnosticSeverity.Error,
+            source="mylang",
+        )
+        for span, message in (type_diagnostics(doc) if doc else [])
+    ]
+
+
+def _publish(
+    ls: LanguageServer, uri: str, diagnostics: list[lsp.Diagnostic] | None = None
+) -> None:
+    """Push the document's current diagnostic set, or an explicit empty list
+    (flip-off clearing — decision #4: a client keeps the last published set,
+    so clearing must be a deliberate empty publish)."""
+    if diagnostics is None:
+        diagnostics = _diagnostics_for(STORE.get(uri))
+    ls.text_document_publish_diagnostics(
+        lsp.PublishDiagnosticsParams(uri=uri, diagnostics=diagnostics)
+    )
+
+
+async def _publish_if_on(ls: LanguageServer, uri: str) -> None:
+    """didOpen/didChange tail: read the flag once (lazily — first open),
+    then push the rebuilt document's set when it's on."""
+    global _diagnostics_on
+    if _diagnostics_on is DIAGNOSTICS_FLAG:
+        _diagnostics_on = await _read_diagnostics_flag(ls)
+    if _diagnostics_on is True:
+        _publish(ls, uri)
 
 
 def _pos(params) -> Position:
@@ -49,18 +130,35 @@ def _location(uri: str, span: Span) -> lsp.Location:
 
 
 @server.feature(lsp.TEXT_DOCUMENT_DID_OPEN)
-def did_open(ls, params: lsp.DidOpenTextDocumentParams) -> None:
+async def did_open(ls, params: lsp.DidOpenTextDocumentParams) -> None:
     STORE.open(params.text_document.uri, params.text_document.text)
+    await _publish_if_on(ls, params.text_document.uri)
 
 
 @server.feature(lsp.TEXT_DOCUMENT_DID_CHANGE)
-def did_change(ls, params: lsp.DidChangeTextDocumentParams) -> None:
+async def did_change(ls, params: lsp.DidChangeTextDocumentParams) -> None:
     # Full sync: the client sends whole text per change (server
     # capabilities declare this; pygls derives them from these handlers)
     STORE.change(
         params.text_document.uri,
         params.content_changes[0].text,
     )
+    if _diagnostics_on is True:  # already read: no per-keystroke round-trip
+        _publish(ls, params.text_document.uri)
+
+
+@server.feature(lsp.WORKSPACE_DID_CHANGE_CONFIGURATION)
+async def did_change_configuration(
+    ls, params: lsp.DidChangeConfigurationParams
+) -> None:
+    # re-read the flag; on a flip, republish every open document —
+    # flip-off publishes [] (clearing, decision #4), flip-on the current set
+    global _diagnostics_on
+    was_on = _diagnostics_on is True
+    _diagnostics_on = await _read_diagnostics_flag(ls)
+    if _diagnostics_on is not was_on:
+        for uri in STORE._docs:
+            _publish(ls, uri, [] if _diagnostics_on is False else None)
 
 
 @server.feature(lsp.TEXT_DOCUMENT_DID_CLOSE)

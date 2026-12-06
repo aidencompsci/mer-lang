@@ -6,7 +6,10 @@ correlation, `src/lsp/{documents,queries,server}.py`,
 `make test-positions`, `make test-lsp`). This document was the TI-4
 milestone of [the type-inference plan](type-inference.md) — its pay-off
 layer — plus the `positions.py` correlation it depends on (codegen plan
-M7). TI-5 (opt-in diagnostics) remains pending.
+M7). TI-5 (opt-in diagnostics) has since landed — see [the
+diagnostics plan](diagnostics.md), which took this file's `server.py`
+through its one post-L-3 change (flag state, publish-on-rebuild,
+`didChangeConfiguration`).
 
 ## Goal
 
