@@ -1,7 +1,12 @@
 # Codegen plan
 
-Status: planned, not implemented. This document is the agreed architecture;
-all design questions from the first draft are settled (see the
+Status: **implemented** — M1–M7 all landed (`src/codegen/{context,resolver,
+desugar,match_lowering,preamble}.py`, `emit_code` on the nodes, all 37 corpus
+files compile with byte-identical goldens; M7 positions landed via the
+[LSP plan](lsp.md)). Only match lowering deviates from this document's
+sketch: it lives in `match_lowering.py` as statement-level lowering, not a
+desugar rewrite to `IfExpression` (see that module's docstring for why).
+All design questions from the first draft are settled (see the
 [Decisions register](#decisions-register) at the end).
 
 ## Goal
