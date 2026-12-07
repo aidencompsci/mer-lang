@@ -230,8 +230,9 @@ type. `didOpen`/`didChange` rebuild the document; `didClose` drops it.
 Completion filters by the trigger: after `.` it's member completion;
 otherwise (v1) it returns nothing — **identifier-list completion from
 scope symbols is explicitly out of scope for v1** (deferred alongside
-signature help, which `FuncType.params` already supports if wanted
-later).
+signature help, which `FuncType.params` already supports — signature
+help now has [its own plan](signature-help.md); identifier-list
+completion stays deferred).
 
 ### Per feature, against the maps
 

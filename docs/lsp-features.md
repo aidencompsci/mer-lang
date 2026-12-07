@@ -41,7 +41,8 @@ this file is the at-a-glance state.
 - [ ] **identifier-list completion** — completing bare names from
   scope symbols. Deferred (plan decision #4).
 - [ ] **signature help** — `FuncType.params` already carries what it
-  needs; the handler just doesn't exist yet. Deferred.
+  needs; the handler just doesn't exist yet. Deferred — now planned:
+  [the signature-help plan](plans/signature-help.md).
 - [ ] **incremental sync / range edits** — whole-text rebuild only;
   fine at corpus scale, revisit if files grow.
 - [ ] **Earley editor path** — the error-tolerant grammar-as-data parse
