@@ -10,6 +10,9 @@ a pure query layer, never an emitter.
 1-based coordinates at correlation time).
 """
 
+from dataclasses import dataclass
+
+from src.ast_models import FunctionCallExpression, FunctionDefinition
 from src.ast_primitives import FcallIdent, Ident, StructInitIdent
 from src.codegen.context import ResolvedModule, Scope, Symbol, SymbolKind
 from src.codegen.infer import TypedModule
@@ -311,4 +314,284 @@ def _free_methods_of(doc: Document, t: Primitive) -> list[str]:
             continue
         if binding.type_name == t.name:
             out.append(str(fn_sym.name))
+    return out
+
+
+# ------------------------------------------------------------- signature help
+
+@dataclass(frozen=True)
+class SignatureHint:
+    """One call's declared signature, as the editor renders it (SH-1,
+    docs/plans/signature-help.md): the full label, per-parameter labels
+    for highlighting, and the index of the parameter the cursor sits in
+    (None past the last — over-arity is the diagnostics flag's business,
+    not signature help's)."""
+    label: str
+    params: tuple[str, ...]
+    active: int | None
+
+
+def signature_help(doc: Document, pos: Position) -> SignatureHint | None:
+    """The hint for a cursor sitting inside a call's parentheses: the
+    callee's *declared* signature (annotations only — the same pre-pass
+    hover reads), with the active parameter highlighted. A parseable
+    document answers from its own calls; one that failed to parse
+    (mid-typing) goes through the repair. Every miss is None, never a
+    raise: annotation-less callees, unbound names, cursors outside any
+    call — all just have no hint."""
+    if doc.module is None:
+        return _repaired_signature_help(doc, pos)
+    call = _call_at(doc, pos)
+    if call is None:
+        return None
+    return _hint_for(doc, call, _explicit_arg_index(doc, call, pos))
+
+
+def _call_at(doc: Document, pos: Position) -> object | None:
+    """The innermost call whose argument list contains pos. Spans can't
+    answer this alone: the literal `(` `)` tokens record no spans (an
+    empty-args call's span *is* its name's), so each call's argument
+    region is bounded textually — the `(` after the callee name, and its
+    matching `)`. Innermost = the tightest such region around the
+    cursor."""
+    pos_off = _offset_of(doc.text, pos)
+    best = None
+    best_close = -1
+    for node in iter_nodes(doc.module):
+        if not isinstance(node, FunctionCallExpression):
+            continue
+        name_span = doc.positions.span_for(node.name)
+        if name_span is None:
+            continue
+        open_off = _open_paren_after(doc.text, _offset_of(doc.text, name_span.end))
+        if open_off is None or open_off > pos_off:
+            continue
+        close_off = _matching_paren(doc.text, open_off)
+        if close_off is None or close_off < pos_off:
+            continue
+        if best is None or close_off < best_close:
+            best, best_close = node, close_off
+    return best
+
+
+def _explicit_arg_index(doc: Document, call: FunctionCallExpression, pos: Position) -> int:
+    """Index of the argument the cursor sits in: the count of argument
+    spans entirely at-or-before the cursor. Named args are approximated
+    positionally (SH plan decision #3) — wrong only when named args
+    precede positional ones, which the corpus never does."""
+    p = (pos.line, pos.column)
+    return sum(
+        1
+        for a in call.args.args
+        if (s := doc.positions.span_for(a)) is not None
+        and (s.end.line, s.end.column) <= p
+    )
+
+
+def _receiver_implicit(doc: Document, call: FunctionCallExpression) -> bool:
+    """Is this a chain call (`recv.f(args)` / `recv?f(args)`)? The receiver
+    occupies the callee's first parameter (`self: T` / `type: T` / FREE
+    sugar), so the caller's explicit arguments start one parameter later.
+    Detection is textual: the chain's `.`/`?` is the character before the
+    callee name."""
+    name_span = doc.positions.span_for(call.name)
+    if name_span is None or name_span.start.column == 0:
+        return False
+    lines = doc.text.split("\n")
+    if name_span.start.line >= len(lines):
+        return False
+    return lines[name_span.start.line][name_span.start.column - 1] in ".?"
+
+
+def _hint_for(
+    doc: Document, call: FunctionCallExpression, explicit: int
+) -> SignatureHint | None:
+    """The hint off a resolved call: the callee symbol's declared
+    `FuncType`, labeled with the definition's parameter *names*
+    (`format_type` alone drops them)."""
+    sym = doc.resolved.references.get(id(call.name))
+    if sym is None or not isinstance(sym.type_, FuncType):
+        return None
+    active = explicit + (1 if _receiver_implicit(doc, call) else 0)
+    if active >= len(sym.type_.params):
+        active = None
+    params = tuple(
+        _param_label(name, t)
+        for name, t in zip(_param_names(doc, sym), sym.type_.params)
+    )
+    ret = sym.type_.ret
+    label = f"{sym.name}({', '.join(params)})"
+    if not isinstance(ret, Unknown):
+        label += f" -> {format_type(ret)}"
+    return SignatureHint(label, params, active)
+
+
+def _param_names(doc: Document, sym: Symbol) -> list[str]:
+    """The definition's parameter names, positional — `Symbol.node` is the
+    *name* node, so the FunctionDefinition is found by matching the
+    definition-site symbol."""
+    for node in iter_nodes(doc.module):
+        if isinstance(node, FunctionDefinition) and doc.resolved.definitions.get(
+            id(node.name)
+        ) is sym:
+            return [str(a.name) for a in node.args.args]
+    return []
+
+
+def _param_label(name: str, t: TypeExpr) -> str:
+    # an Unknown parameter type renders as the bare name — never a lie
+    # about what the pass knows
+    if isinstance(t, Unknown):
+        return name
+    return f"{name}: {format_type(t)}"
+
+
+def _repaired_signature_help(doc: Document, pos: Position) -> SignatureHint | None:
+    """Mid-typing path (the document didn't parse): the innermost
+    enclosing call paren around the cursor names a call; splice its
+    partial argument list shut, re-parse, and answer off the repaired
+    document — with the active index counted over the *original* text
+    (the repaired args are gone by construction)."""
+    cursor = _offset_of(doc.text, pos)
+    call_paren = _enclosing_call_paren(doc.text, cursor)
+    if call_paren is None:
+        return None
+    commas = _top_level_commas(doc.text, call_paren, cursor)
+    rdoc = _repair_doc(doc, call_paren, cursor)
+    if rdoc is None:
+        return None
+    call = _call_at(rdoc, _position_of(rdoc.text, call_paren))
+    if call is None:
+        return None
+    return _hint_for(rdoc, call, commas)
+
+
+def _enclosing_call_paren(text: str, cursor_off: int) -> int | None:
+    """Offset of the `(` opening the innermost call-paren region around
+    the cursor — closed or not (closed-but-unparseable is the trailing-
+    comma case). Brackets nest, strings are skipped, and the token before
+    the `(` must name the callee."""
+    pairs: list[tuple[int, int]] = []  # (open offset, close offset | -1 unclosed)
+    stack: list[int] = []
+    in_str = False
+    i = 0
+    while i < len(text):
+        ch = text[i]
+        if in_str:
+            if ch == "\\":
+                i += 2
+                continue
+            if ch == '"':
+                in_str = False
+        elif ch == '"':
+            in_str = True
+        elif ch == "(":
+            stack.append(i)
+        elif ch == ")" and stack:
+            pairs.append((stack.pop(), i))
+        i += 1
+    pairs.extend((open_off, -1) for open_off in stack)  # unclosed to EOF
+    innermost = min(
+        (
+            (close, -open_off)
+            for open_off, close in pairs
+            if open_off <= cursor_off and (close == -1 or close >= cursor_off)
+        ),
+        default=None,
+    )
+    if innermost is None:
+        return None
+    open_off = -innermost[1]
+    j = open_off - 1
+    while j >= 0 and text[j].isspace():
+        j -= 1
+    ident_end = j + 1
+    while j >= 0 and (text[j].isalnum() or text[j] == "_"):
+        j -= 1
+    if j + 1 == ident_end:
+        return None  # nothing name-shaped before the paren: not a call
+    return open_off
+
+
+def _top_level_commas(text: str, open_off: int, cursor_off: int) -> int:
+    """Commas between the call's `(` and the cursor at argument depth —
+    the cursor's argument index, mid-typing."""
+    depth = 0
+    in_str = False
+    n = 0
+    i = open_off + 1
+    while i < cursor_off:
+        ch = text[i]
+        if in_str:
+            if ch == "\\":
+                i += 2
+                continue
+            if ch == '"':
+                in_str = False
+        elif ch == '"':
+            in_str = True
+        elif ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif ch == "," and depth == 0:
+            n += 1
+        i += 1
+    return n
+
+
+def _repair_doc(doc: Document, paren_off: int, cursor_off: int) -> Document | None:
+    """The spliced-shut repair (SH plan decision #5): `text[:paren] +
+    "()" + text[cursor:]` keeps the trailing text so later definitions
+    survive, falling back to truncating at the call when the splice
+    won't parse (the remainder starts mid-token). The repaired document
+    is throwaway — no store entry, it exists only to resolve the callee."""
+    for candidate in (
+        doc.text[:paren_off] + "()" + doc.text[cursor_off:],
+        doc.text[:paren_off] + "()",
+    ):
+        repaired = build_document(doc.uri, candidate)
+        if repaired.module is not None:
+            return repaired
+    return None
+
+
+def _offset_of(text: str, pos: Position) -> int:
+    lines = text.split("\n")
+    return sum(len(lines[i]) + 1 for i in range(pos.line)) + pos.column
+
+
+def _position_of(text: str, off: int) -> Position:
+    return Position(text.count("\n", 0, off), off - (text.rfind("\n", 0, off) + 1))
+
+
+def _open_paren_after(text: str, off: int) -> int | None:
+    i = off
+    while i < len(text) and text[i].isspace():
+        i += 1
+    return i if i < len(text) and text[i] == "(" else None
+
+
+def _matching_paren(text: str, open_off: int) -> int | None:
+    depth = 0
+    in_str = False
+    i = open_off
+    while i < len(text):
+        ch = text[i]
+        if in_str:
+            if ch == "\\":
+                i += 2
+                continue
+            if ch == '"':
+                in_str = False
+        elif ch == '"':
+            in_str = True
+        elif ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth == 0:
+                return i
+        i += 1
+    return None
     return out

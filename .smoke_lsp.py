@@ -1,6 +1,7 @@
 """Headless JSON-RPC stdio smoke: verify sync kind + queries survive a change,
-plus the TI-5 diagnostics wire path (flag read, publish on open, clear on
-flip-off)."""
+the TI-5 diagnostics wire path (flag read, publish on open, clear on
+flip-off), and the SH-2 signature help round-trip (in-call hint, outside-call
+null, mid-typing through the repair)."""
 import json
 import subprocess
 import sys
@@ -104,6 +105,7 @@ print("completion triggers:", triggers)
 assert triggers == ["."], f"expected '.' trigger, got {triggers}"
 assert "hoverProvider" in caps and "definitionProvider" in caps
 assert "referencesProvider" in caps and "completionProvider" in caps
+assert "signatureHelpProvider" in caps
 notify("initialized", {})
 
 def lcp(text, needle, line_offset=0, after=False):
@@ -174,6 +176,36 @@ r = request("textDocument/completion", {"textDocument": {"uri": URI}, "position"
 labels = sorted(i["label"] for i in r["result"]["items"]) if isinstance(r.get("result"), dict) and r["result"].get("items") else (r.get("result") or [])
 print("completion mid-word after change:", labels)
 assert "get_age" in labels and "age" in labels
+
+# --- signature help over the wire (SH-2) ---
+def sigpos(text, needle, after=True):
+    return dict(zip(("line", "character"), lcp(text, needle, after=after)))
+
+r = request("textDocument/signatureHelp",
+            {"textDocument": {"uri": URI}, "position": sigpos(BAD, "user.get_age(")})
+assert r["result"] is not None, "sig help inside user.get_age()"
+sig = r["result"]
+print("sig help in-call:", sig["signatures"][0]["label"], "active:", sig.get("activeParameter"))
+assert sig["signatures"][0]["label"] == "get_age(self: User) -> int", sig
+assert sig["signatures"][0]["parameters"][0]["label"] == "self: User"
+assert sig["activeSignature"] == 0 and sig["activeParameter"] is None, sig
+
+r = request("textDocument/signatureHelp",
+            {"textDocument": {"uri": URI}, "position": sigpos(BAD, "User{age: 10", after=False)})
+assert r["result"] is None, "sig help outside any call is null"
+print("sig help outside call: null")
+
+# --- mid-typing: the unparseable text still hints, through the repair ---
+BROKEN2 = SRC.replace("let m = 5.double()", "let m = 5.double(")
+notify("textDocument/didChange", {"textDocument": {"uri": URI, "version": 4},
+                                  "contentChanges": [{"text": BROKEN2}]})
+r = request("textDocument/signatureHelp",
+            {"textDocument": {"uri": URI}, "position": sigpos(BROKEN2, "5.double(")})
+assert r["result"] is not None, "sig help mid-typing (repair)"
+sig = r["result"]
+print("sig help mid-typing:", sig["signatures"][0]["label"], "active:", sig.get("activeParameter"))
+assert sig["signatures"][0]["label"] == "double(self: int) -> int", sig
+assert sig["activeParameter"] is None, sig
 
 proc.stdin.close()
 try:

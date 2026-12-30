@@ -33,6 +33,7 @@ from src.lsp.queries import (
     hover_markup,
     member_completions,
     references_of,
+    signature_help,
     symbol_at,
     type_diagnostics,
 )
@@ -216,6 +217,31 @@ def _after_dot(doc, pos: Position) -> bool:
         return False
     remainder = before[dot + 1 :]
     return remainder == "" or all(ch.isalnum() or ch == "_" for ch in remainder)
+
+
+@server.feature(lsp.TEXT_DOCUMENT_SIGNATURE_HELP)
+def signature(ls, params: lsp.SignatureHelpParams) -> lsp.SignatureHelp | None:
+    # the call's declared signature with the active parameter highlighted
+    # (SH-2, docs/plans/signature-help.md). A plain sync handler: no
+    # server->client request happens here, so the async-only constraint
+    # from TI-5's flag read does not apply. No trigger characters in v1 —
+    # clients fire signature help off their own keymaps.
+    doc = _doc(params)
+    if doc is None:
+        return None
+    hint = signature_help(doc, _pos(params))
+    if hint is None:
+        return None
+    return lsp.SignatureHelp(
+        signatures=[
+            lsp.SignatureInformation(
+                label=hint.label,
+                parameters=[lsp.ParameterInformation(label=p) for p in hint.params],
+            )
+        ],
+        active_signature=0,
+        active_parameter=hint.active,
+    )
 
 
 @server.feature(lsp.TEXT_DOCUMENT_DEFINITION)

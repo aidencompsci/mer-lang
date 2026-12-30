@@ -15,6 +15,7 @@ from src.lsp.queries import (
     hover_markup,
     member_completions,
     references_of,
+    signature_help,
     symbol_at,
     type_diagnostics,
 )
@@ -184,6 +185,115 @@ fn bad() {
     check("broken doc completions []", member_completions(broken, Position(0, 12)) == [])
     sym = symbol_at(broken, Position(0, 3))
     check("broken doc symbol None", sym is None)
+
+    # --- signature help (SH-1 query core) -----------------------------------
+    SIG = """type User {
+  age: int,
+}
+
+fn get_age(self: User): self.age
+
+fn greet(self: User, greeting: string): greeting
+
+fn double(self: int): self * 2
+
+fn probe() {
+  let user = User{age: 10}
+  let a = get_age(user)
+  let b = greet(user, "hi")
+  let c = user.get_age()
+  let d = get_age(user, user)
+  let e = greet(user, greeting: "yo")
+  let f = 5.double()
+}
+"""
+    sdoc = build_document(URI, SIG)
+
+    def sig_pos(line: int, needle: str, into: int = 0) -> Position:
+        # a cursor `into` chars past the start of `needle` on that line
+        return Position(line, SIG.split("\n")[line].index(needle) + into)
+
+    h = signature_help(sdoc, sig_pos(12, "user", 1))
+    check(
+        "sig help first arg -> full label",
+        h is not None and h.label == "get_age(self: User) -> int",
+    )
+    check("sig help first arg params", h is not None and h.params == ("self: User",))
+    check("sig help first arg active 0", h is not None and h.active == 0)
+
+    h = signature_help(sdoc, sig_pos(13, '"hi"', 1))
+    check(
+        "sig help second arg active 1",
+        h is not None and h.active == 1 and h.params == ("self: User", "greeting: string"),
+    )
+
+    # chain call: the receiver occupies param 0 implicitly, so an empty
+    # argument list has nothing left to highlight — active None, label shown
+    h = signature_help(sdoc, sig_pos(14, "get_age()", len("get_age(")))
+    check(
+        "sig help chain call (receiver-implicit self)",
+        h is not None and h.label == "get_age(self: User) -> int" and h.active is None,
+    )
+
+    # over-arity: cursor past the last parameter -> hint without highlight
+    h = signature_help(sdoc, sig_pos(15, "user,", len("user,") + 1))
+    check(
+        "sig help over-arity -> active None",
+        h is not None and h.active is None and h.label == "get_age(self: User) -> int",
+    )
+
+    # named args approximate positionally: cursor inside the named arg's
+    # value is its positional index (greeting is arg 1 -> param 1)
+    h = signature_help(sdoc, sig_pos(16, '"yo"', 1))
+    check("sig help named arg active 1", h is not None and h.active == 1)
+
+    # FREE sugar: same receiver-implicit rule, label straight off the fn
+    h = signature_help(sdoc, sig_pos(17, "double()", len("double(")))
+    check(
+        "sig help FREE sugar",
+        h is not None and h.label == "double(self: int) -> int" and h.active is None,
+    )
+
+    # not in a call: the let binding's own name, and a struct-init region
+    check("sig help outside call -> None", signature_help(sdoc, sig_pos(11, "user", 1)) is None)
+    check(
+        "sig help struct init -> None",
+        signature_help(sdoc, sig_pos(11, "age:", len("age:"))) is None,
+    )
+
+    # --- signature help mid-typing (the repair) ------------------------------
+    UNC = SIG.replace('let b = greet(user, "hi")', "let b = greet(user,")
+    udoc = build_document(URI, UNC)
+    check("unclosed text does not parse", udoc.module is None)
+    h = signature_help(udoc, Position(13, len('  let b = greet(user,')))
+    check(
+        "sig help unclosed call repairs",
+        h is not None and h.label == "greet(self: User, greeting: string) -> string" and h.active == 1,
+    )
+
+    ML = SIG.replace('let b = greet(user, "hi")', "let b = greet(user,\n  print(b)")
+    mdoc = build_document(URI, ML)
+    check("multiline remainder does not parse", mdoc.module is None)
+    h = signature_help(mdoc, Position(13, len('  let b = greet(user,')))
+    check(
+        "sig help repair keeps trailing text",
+        h is not None and h.label == "greet(self: User, greeting: string) -> string" and h.active == 1,
+    )
+
+    TRAIL = SIG.replace('let b = greet(user, "hi")', "let b = greet(user, )")
+    tdoc = build_document(URI, TRAIL)
+    # a trailing comma is grammar-legal (the empty arg records no span, so
+    # it is never "fully before" the cursor) — normal path, not the repair
+    check("trailing comma parses (empty arg)", tdoc.module is not None)
+    h = signature_help(tdoc, Position(13, len("  let b = greet(user, ")))
+    check(
+        "sig help trailing comma active 1",
+        h is not None and h.label == "greet(self: User, greeting: string) -> string" and h.active == 1,
+    )
+
+    # broken text with no call around the cursor: no hint, never a raise
+    bdoc2 = build_document(URI, "fn broken() { let = }")
+    check("sig help broken no-call -> None", signature_help(bdoc2, Position(0, 12)) is None)
 
     # --- store -------------------------------------------------------------
     store = DocumentStore()

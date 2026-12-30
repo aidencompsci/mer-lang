@@ -40,9 +40,15 @@ this file is the at-a-glance state.
   plan](plans/diagnostics.md) (TI-5).
 - [ ] **identifier-list completion** — completing bare names from
   scope symbols. Deferred (plan decision #4).
-- [ ] **signature help** — `FuncType.params` already carries what it
-  needs; the handler just doesn't exist yet. Deferred — now planned:
-  [the signature-help plan](plans/signature-help.md).
+- [x] **signature help** — inside a call's parentheses: the callee's
+  declared signature (`get_age(self: User) -> int`) with the parameter
+  the cursor sits in highlighted (`activeParameter`). Chain calls
+  (`user.get_age(`) and FREE sugar (`5.double(`) included — the receiver
+  occupies the first parameter, so explicit arguments index from one.
+  Mid-typing answers through the splice-shut repair (`greet(user,`
+  still hints). No trigger characters declared — clients fire their
+  own keymaps. See [the signature-help plan](plans/signature-help.md)
+  (SH-1/SH-2).
 - [ ] **incremental sync / range edits** — whole-text rebuild only;
   fine at corpus scale, revisit if files grow.
 - [ ] **Earley editor path** — the error-tolerant grammar-as-data parse

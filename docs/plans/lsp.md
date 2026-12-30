@@ -231,8 +231,8 @@ Completion filters by the trigger: after `.` it's member completion;
 otherwise (v1) it returns nothing — **identifier-list completion from
 scope symbols is explicitly out of scope for v1** (deferred alongside
 signature help, which `FuncType.params` already supports — signature
-help now has [its own plan](signature-help.md); identifier-list
-completion stays deferred).
+help has since landed via [its own plan](signature-help.md);
+identifier-list completion stays deferred).
 
 ### Per feature, against the maps
 
@@ -356,7 +356,7 @@ same as every prior milestone.
 | 1 | Correlate raw→transformed how? | Recording transformer subclassing `ToAst`, built by the same reflection `create_transformer` uses — new AST nodes get positions for free |
 | 2 | Incremental updates? | None — full rebuild per change; corpus files are interactive-scale (Full sync) |
 | 3 | Parse-failure documents? | Empty answers (`None`/`[]`), never raise; Earley editor path is future work |
-| 4 | Completion scope | Member completion only in v1; scope-symbol identifier completion + signature help deferred |
+| 4 | Completion scope | Member completion only in v1; scope-symbol identifier completion deferred — signature help landed later via [its own plan](signature-help.md) |
 | 5 | Diagnostics | Not wired here — TI-5, behind a `workspace/configuration` flag, unchanged from the type-inference plan |
 | 6 | Hover markup | Markdown fence (` ```mylang `), source text + type |
 | 7 | Tests | Two new suites, zero corpus/golden churn, zero new test dependencies |
