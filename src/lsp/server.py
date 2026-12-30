@@ -237,6 +237,12 @@ def signature(ls, params: lsp.SignatureHelpParams) -> lsp.SignatureHelp | None:
             lsp.SignatureInformation(
                 label=hint.label,
                 parameters=[lsp.ParameterInformation(label=p) for p in hint.params],
+                # on the signature itself, not just the request result:
+                # clients that read only the per-signature field (Neovim
+                # reads it first at util.lua:signature help, where a JSON
+                # null decodes to truthy vim.NIL and suppresses the
+                # highlight) need the real value here
+                active_parameter=hint.active,
             )
         ],
         active_signature=0,

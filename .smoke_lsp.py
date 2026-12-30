@@ -189,11 +189,28 @@ print("sig help in-call:", sig["signatures"][0]["label"], "active:", sig.get("ac
 assert sig["signatures"][0]["label"] == "get_age(self: User) -> int", sig
 assert sig["signatures"][0]["parameters"][0]["label"] == "self: User"
 assert sig["activeSignature"] == 0 and sig["activeParameter"] is None, sig
+# the active index rides the signature too (Neovim reads it there first)
+assert sig["signatures"][0]["activeParameter"] is None, sig
 
 r = request("textDocument/signatureHelp",
             {"textDocument": {"uri": URI}, "position": sigpos(BAD, "User{age: 10", after=False)})
 assert r["result"] is None, "sig help outside any call is null"
 print("sig help outside call: null")
+
+# a call with an explicit argument -> a real (non-null) active index rides
+# both the result and the signature, over the wire
+WITHARG = SRC.replace("let m = 5.double()", "let m = get_age(user)")
+notify("textDocument/didChange", {"textDocument": {"uri": URI, "version": 5},
+                                  "contentChanges": [{"text": WITHARG}]})
+li, ci = lcp(WITHARG, "get_age(user")
+r = request("textDocument/signatureHelp",
+            {"textDocument": {"uri": URI},
+             "position": {"line": li, "character": ci + len("get_age(") + 1}})
+assert r["result"] is not None, "sig help inside get_age(user)"
+sig = r["result"]
+print("sig help explicit arg:", sig["signatures"][0]["label"], "active:", sig.get("activeParameter"))
+assert sig["signatures"][0]["activeParameter"] == 0, sig
+assert sig["activeParameter"] == 0, sig
 
 # --- mid-typing: the unparseable text still hints, through the repair ---
 BROKEN2 = SRC.replace("let m = 5.double()", "let m = 5.double(")
