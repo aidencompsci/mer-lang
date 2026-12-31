@@ -16,7 +16,9 @@ through its one post-L-3 change (flag state, publish-on-rebuild,
 A language server over `parse → correlate → resolve → infer`, answering:
 
 - **hover** on a name → `name: Type` (`user: User`, `double: fn(int) int`);
-  on any expression → its inferred type
+  on a member access → the field type (`age: int`) or the external module
+  member's signature/type (`init_window(width: int, height: int, title: str) -> None`,
+  `RAYWHITE: Color`); on any expression → its inferred type
 - **member completion** after `.` → the receiver type's fields + methods,
   the FREE methods for a primitive receiver, or the public members of an
   imported Python module (`use "pyray"` → `pyray.`)
@@ -239,7 +241,7 @@ identifier-list completion stays deferred).
 
 | feature | reads | notes |
 |---|---|---|
-| hover | `references` *or* `definitions` → `symbol.type_` (kind as fallback); else `expr_types[id(node)]` | `format_type`; `Unknown` renders as kind-only / no hover |
+| hover | `references` *or* `definitions` → `symbol.type_` (kind as fallback); dot-chain member → `field_types` (local) or `modules.module_member` (external signature/type/doc); else `expr_types[id(node)]` | `format_type`; `Unknown` renders as kind-only / no hover |
 | member completion | repaired prefix-parse; receiver = innermost typed expr ending at the `.` → `typed.field_types` + `resolved.methods` (`INSTANCE` + `CLASS`; FREE only for primitive receivers) | `TypeRef` → definition's fields + methods; `Primitive` → FREE methods named for that primitive; `ModuleType` → the module's public names (`modules.py`: `.pyi` stub/source AST on `sys.path`, cached; runtime `dir()` only for builtin/frozen/extension modules, output captured); anything else → `[]` |
 | go-to-definition | `symbol_at` → its `Symbol` → `Symbol.node`'s span | works from definition sites too (both maps consulted) |
 | references | every name node whose `symbol_at` result `is` the symbol | definition site included (LSP convention) |

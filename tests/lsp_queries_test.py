@@ -79,6 +79,84 @@ def run_checks() -> bool:
     lit = first(PROBE, "10")
     check("hover literal (int)", "int" in (hover_markup(doc, lit) or ""))
 
+    # --- hover on member accesses -----------------------------------------
+    HOVER = """use "pyray"
+const rl = use "pyray"
+use "math"
+type User {
+  age: int,
+}
+
+fn get_age(self: User): self.age
+
+fn probe() {
+  pyray.init_window(800, 600, "x")
+  pyray.RAYWHITE
+  pyray.Color
+  rl.init_window(800, 600, "x")
+  math.floor(1.5)
+  math.pi
+  let user = User{age: 10}
+  user.age
+}
+"""
+
+    def token_position(
+        source: str, token: str, occurrence: int = 0, offset: int = 0
+    ) -> Position:
+        start = -1
+        for _ in range(occurrence + 1):
+            start = source.index(token, start + 1)
+        start += offset
+        before = source[:start]
+        return Position(before.count("\n"), start - (before.rfind("\n") + 1))
+
+    def member_position(source: str, chain: str) -> Position:
+        idx = source.index(chain) + chain.rindex(".") + 1
+        before = source[:idx]
+        return Position(before.count("\n"), idx - (before.rfind("\n") + 1))
+
+    hdoc = build_document(URI, HOVER)
+    pyray_init = hover_markup(hdoc, member_position(HOVER, "pyray.init_window")) or ""
+    check(
+        "hover pyray.init_window shows signature",
+        "init_window(width: int, height: int, title: str) -> None" in pyray_init,
+    )
+    check("hover pyray.init_window shows docstring", "Initialize window" in pyray_init)
+    check(
+        "hover pyray.RAYWHITE shows property type",
+        "RAYWHITE: Color" in (hover_markup(hdoc, member_position(HOVER, "pyray.RAYWHITE")) or ""),
+    )
+    check(
+        "hover pyray.Color shows class",
+        "Color: class" in (hover_markup(hdoc, member_position(HOVER, "pyray.Color")) or ""),
+    )
+    check(
+        "hover const alias rl.init_window shows signature",
+        "init_window(width: int, height: int, title: str) -> None"
+        in (hover_markup(hdoc, member_position(HOVER, "rl.init_window")) or ""),
+    )
+    check(
+        "hover math.floor shows runtime signature",
+        "floor(x, /)" in (hover_markup(hdoc, member_position(HOVER, "math.floor")) or ""),
+    )
+    check(
+        "hover math.pi shows runtime type",
+        "pi: float" in (hover_markup(hdoc, member_position(HOVER, "math.pi")) or ""),
+    )
+    check(
+        "hover user.age shows field type",
+        "age: int" in (hover_markup(hdoc, member_position(HOVER, "user.age")) or ""),
+    )
+    check(
+        "hover self.age shows field type",
+        "age: int" in (hover_markup(hdoc, token_position(HOVER, "self.age", offset=5)) or ""),
+    )
+    check(
+        "hover type field declaration shows type",
+        "age: int" in (hover_markup(hdoc, token_position(HOVER, "  age: int", offset=2)) or ""),
+    )
+
     # --- go to definition ------------------------------------------------
     sym = symbol_at(doc, first(PROBE, "get_age", 10))  # use site
     span = definition_location(doc, sym)

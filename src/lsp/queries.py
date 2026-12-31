@@ -12,11 +12,19 @@ a pure query layer, never an emitter.
 
 from dataclasses import dataclass
 
-from src.ast_models import FunctionCallExpression, FunctionDefinition
+from src.ast_models import (
+    DotChainCallContinuation,
+    DotChainExpression,
+    DotChainIdentContinuation,
+    FunctionCallExpression,
+    FunctionDefinition,
+    TypeDefinition,
+)
 from src.ast_primitives import FcallIdent, Ident, StructInitIdent
 from src.codegen.context import ResolvedModule, Scope, Symbol, SymbolKind
 from src.codegen.infer import TypedModule
 from src.codegen.types import (
+    UNKNOWN,
     FuncType,
     ModuleType,
     Primitive,
@@ -26,7 +34,7 @@ from src.codegen.types import (
     format_type,
 )
 from src.lsp.documents import Document, build_document
-from src.lsp.modules import module_members
+from src.lsp.modules import module_member, module_members
 from src.positions import Position, PositionMap, Span
 
 NAME_CLASSES = (Ident, FcallIdent, StructInitIdent)
@@ -124,8 +132,9 @@ def _symbol_for(doc: Document, node) -> Symbol | None:
 
 def hover_markup(doc: Document, pos: Position) -> str | None:
     """`name: Type` for a name (its symbol's `type_`, else kind as a
-    fallback); else the expression's inferred type; else None. Markdown
-    fence tagged `mylang` (plan decision #6)."""
+    fallback); for a member access, the field's type or the external
+    module member's signature; else the expression's inferred type; else
+    None. Markdown fence tagged `mylang` (plan decision #6)."""
     node = node_at(doc, pos)
     if node is None:
         return None
@@ -137,9 +146,92 @@ def hover_markup(doc: Document, pos: Position) -> str | None:
                 else f"{node}: {sym.kind.value}"
             )
             return _fence(body)
+        if (markup := _member_hover_markup(doc, node)) is not None:
+            return markup
+        if (markup := _field_decl_hover_markup(doc, node)) is not None:
+            return markup
     t = doc.typed.expr_types.get(id(node))
     if t is not None and not isinstance(t, Unknown):
         return _fence(format_type(t))
+    return None
+
+
+def _member_hover_markup(doc: Document, node) -> str | None:
+    """Hover for a member name after `.`: a module member's signature/type
+    (from the imported Python module) or a type's field type."""
+    found = _chain_receiver_at(doc, node)
+    if found is None:
+        return None
+    recv_t, _kind = found
+    name = str(node)
+    if isinstance(recv_t, ModuleType):
+        member = module_member(recv_t.module, name)
+        if member is None:
+            return None
+        markup = _fence(member.label)
+        if member.doc:
+            markup += f"\n\n{member.doc}"
+        return markup
+    if isinstance(recv_t, TypeRef) and recv_t.symbol.kind in TYPE_KINDS:
+        fields = doc.typed.field_types.get(id(recv_t.symbol))
+        if fields is not None and (t := fields.get(name)) is not None:
+            return _fence(f"{name}: {format_type(t)}")
+    return None
+
+
+def _chain_receiver_at(doc: Document, node) -> tuple[TypeExpr, str] | None:
+    """For a dot-chain member name node, the type of the expression
+    immediately to its left and the link kind ('ident' or 'call'). The
+    chain start and every intermediate link type were recorded by infer."""
+    if doc.module is None:
+        return None
+    for chain_expr in iter_nodes(doc.module):
+        if not isinstance(chain_expr, DotChainExpression):
+            continue
+        recv_t = doc.typed.expr_types.get(id(chain_expr.start), UNKNOWN)
+        chain = chain_expr.chain
+        while chain is not None:
+            item = chain.item.item
+            if isinstance(item, DotChainIdentContinuation):
+                if item.ident is node:
+                    return recv_t, "ident"
+                recv_t = doc.typed.expr_types.get(id(item.ident), UNKNOWN)
+                chain = item.chain
+            elif isinstance(item, DotChainCallContinuation):
+                if item.call.name is node:
+                    return recv_t, "call"
+                recv_t = doc.typed.expr_types.get(id(item.call), UNKNOWN)
+                chain = item.chain
+            elif isinstance(item, FunctionCallExpression):
+                if item.name is node:
+                    return recv_t, "call"
+                break
+            elif isinstance(item, Ident):
+                if item is node:
+                    return recv_t, "ident"
+                break
+            else:
+                break
+    return None
+
+
+def _field_decl_hover_markup(doc: Document, node) -> str | None:
+    """Hover on a field name in a `type` definition body (`age: int`)."""
+    if doc.module is None:
+        return None
+    for item in doc.module.start:
+        if not isinstance(item, TypeDefinition):
+            continue
+        for prop in item.body.properties:
+            if prop.name is not node:
+                continue
+            sym = doc.resolved.definitions.get(id(item.name))
+            if sym is None:
+                return None
+            fields = doc.typed.field_types.get(id(sym))
+            if fields is None or (t := fields.get(str(node))) is None:
+                return None
+            return _fence(f"{node}: {format_type(t)}")
     return None
 
 

@@ -562,16 +562,22 @@ def _chain_walk(acc: _Acc, chain, recv_node, recv_t: TypeExpr) -> TypeExpr:
     item = chain.item.item
     if isinstance(item, DotChainIdentContinuation):
         t = _member_type(acc, item.ident, recv_t)
+        acc.typed(item.ident, t)
         return _chain_walk(acc, item.chain, item.ident, t)
     if isinstance(item, DotChainCallContinuation):
         t = _call_type_in_chain(acc, item.call, recv_t)
+        acc.typed(item.call, t)
         return _chain_walk(acc, item.chain, item.call, t)
     if isinstance(item, FunctionCallExpression):
         # bare call in chain position (`xs?join(", ")`): called on the
         # left value
-        return _call_type_in_chain(acc, item, recv_t)
+        t = _call_type_in_chain(acc, item, recv_t)
+        acc.typed(item, t)
+        return t
     if isinstance(item, Ident):
-        return _member_type(acc, item, recv_t)
+        t = _member_type(acc, item, recv_t)
+        acc.typed(item, t)
+        return t
     return UNKNOWN
 
 
