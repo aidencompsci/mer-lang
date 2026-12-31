@@ -44,6 +44,23 @@ def __mylang_idiv(a, b):
     return q
 '''
 
+LOOP_HELPERS: Final[str] = '''\
+def __mylang_each(cond):
+    """`for <expr>`: an iterable is iterated, a bool loops while truthy
+    (re-evaluating `cond` each round so the condition is polled)."""
+    value = cond()
+    return __mylang_while(cond, value) if isinstance(value, bool) else value
+
+
+def __mylang_while(cond, value):
+    while value:
+        yield None
+        value = cond()
+'''
+
 PREAMBLE: Final[str] = (
-    "from dataclasses import dataclass\nfrom typing import Any\n" + OPERATOR_HELPERS
+    "from dataclasses import dataclass\nfrom typing import Any\n"
+    + OPERATOR_HELPERS
+    + "\n\n"
+    + LOOP_HELPERS
 )

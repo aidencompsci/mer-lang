@@ -13,6 +13,19 @@ def __mylang_idiv(a, b):
     return q
 
 
+def __mylang_each(cond):
+    """`for <expr>`: an iterable is iterated, a bool loops while truthy
+    (re-evaluating `cond` each round so the condition is polled)."""
+    value = cond()
+    return __mylang_while(cond, value) if isinstance(value, bool) else value
+
+
+def __mylang_while(cond, value):
+    while value:
+        yield None
+        value = cond()
+
+
 @dataclass(slots=True)
 class User:
     id: Any = None

@@ -13,27 +13,40 @@ def __mylang_idiv(a, b):
     return q
 
 
+def __mylang_each(cond):
+    """`for <expr>`: an iterable is iterated, a bool loops while truthy
+    (re-evaluating `cond` each round so the condition is polled)."""
+    value = cond()
+    return __mylang_while(cond, value) if isinstance(value, bool) else value
+
+
+def __mylang_while(cond, value):
+    while value:
+        yield None
+        value = cond()
+
+
 def main():
     __mylang_for_1 = None
-    for __mylang_iter_2 in (True):
+    for __mylang_iter_2 in __mylang_each(lambda: (True)):
         pass
     __mylang_for_3 = None
-    for __mylang_iter_4 in (running):
+    for __mylang_iter_4 in __mylang_each(lambda: (running)):
         pass
     __mylang_for_5 = None
-    for __mylang_iter_6 in (range(0, 10)):
+    for __mylang_iter_6 in __mylang_each(lambda: (range(0, 10))):
         pass
     __mylang_for_7 = None
-    for __mylang_iter_8 in (range(0, 10)):
+    for __mylang_iter_8 in __mylang_each(lambda: (range(0, 10))):
         i = __mylang_iter_8
         pass
     __mylang_for_9 = None
-    for __mylang_iter_10 in (names):
+    for __mylang_iter_10 in __mylang_each(lambda: (names)):
         name = __mylang_iter_10
         pass
     def __mylang_block_11():
         __mylang_for_12 = None
-        for __mylang_iter_13 in (names):
+        for __mylang_iter_13 in __mylang_each(lambda: (names)):
             name = __mylang_iter_13
             pass
         return __mylang_for_12

@@ -1170,13 +1170,16 @@ class ForExpression(at, EmitsCode):
         return hoist_stmt(ctx, self)
 
     def emit_stmt(self, ctx: EmitContext) -> tuple[list[str], str | None]:
-        # for-each over the iterable; the value is the last body value
-        # across iterations, None when the loop runs zero times
+        # `for <expr>`: an iterable is iterated (for-each); a bool loops
+        # while truthy, the condition re-evaluated each round through the
+        # thunk (see __mylang_each in the preamble). The value is the last
+        # body value across iterations, None when the loop runs zero times
         pad = "    " * ctx.indent
         acc = ctx.fresh("for")
         lines = [f"{pad}{acc} = None"]
         iter_name = ctx.fresh("iter")
-        lines.append(f"{pad}for {iter_name} in ({self.cond.emit_code(ctx)}):")
+        cond = self.cond.emit_code(ctx)
+        lines.append(f"{pad}for {iter_name} in __mylang_each(lambda: ({cond})):")
         body_ctx = ctx.indented()
         if self.binding.bind is not None:
             idents = list(self.binding.bind.idents.patterns)

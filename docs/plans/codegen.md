@@ -263,7 +263,7 @@ call: `a %% b` → `__mylang_irem(a, b)`.
 | `TypeDefinitionAlias` | class alias / `TypeAlias`-style assignment |
 | `ExpressionBodyBlock` | expression sequence: last expr is the value |
 | `IfExpression` / continuations | conditional expression / `if`-`elif` |
-| `ForExpression` | loop over the iterable; the expression's value is the last value of the body across all iterations, typed `T \| None` because the loop may run zero times (**settled**). Emission: temp accumulator initialized to `None`, body result assigned each iteration, temp is the value |
+| `ForExpression` | loop over an iterable, or while a `bool` condition is truthy (runtime dispatch in `__mylang_each`: the condition is passed as a thunk so a bool condition is re-evaluated each round, while an iterable is evaluated once and iterated directly); the expression's value is the last value of the body across all iterations, typed `T \| None` because the loop may run zero times (**settled**). Emission: temp accumulator initialized to `None`, body result assigned each iteration, temp is the value |
 | `MatchExpression` | (post-desugar) `IfExpression` chain — never emitted directly. Case-body bindings emit as assignments to the case scope's variables |
 | `ListLiteralExpression` / `Set` / `Map` | list/set/dict literals |
 | `TypeInitializationExpression` | constructor call, kwargs from `TypeInitializationBodyProperty` |

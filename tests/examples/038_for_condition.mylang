@@ -1,0 +1,16 @@
+fn main() {
+    let n = 0
+    for n < 3 {
+        n += 1
+    }
+    print(n)
+
+    let running = true
+    for running {
+        print("tick")
+        running = false
+    }
+
+    let total = for list[1, 2, 3] let x { x }
+    print(total)
+}
