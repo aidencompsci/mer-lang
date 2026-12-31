@@ -52,7 +52,7 @@ from src.codegen.context import (
 from src.codegen.builtins import BUILTIN_NAMES
 from src.codegen.external_modules import module_member
 
-RESERVED_PREFIX = "__mylang_"
+RESERVED_PREFIX = "__mer_"
 
 
 @dataclass

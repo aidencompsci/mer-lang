@@ -40,7 +40,7 @@ class DesugarCtx:
     def fresh(self, base: str) -> str:
         while True:
             self._counter += 1
-            name = f"__mylang_{base}_{self._counter}"
+            name = f"__mer_{base}_{self._counter}"
             if name not in self._used:
                 self._used.add(name)
                 return name

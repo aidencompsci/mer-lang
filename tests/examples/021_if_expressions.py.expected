@@ -1,11 +1,11 @@
 from dataclasses import dataclass
 from typing import Any
-def __mylang_irem(a, b):
+def __mer_irem(a, b):
     """Nim-style irem: remainder with the sign of the dividend."""
-    return a - __mylang_idiv(a, b) * b
+    return a - __mer_idiv(a, b) * b
 
 
-def __mylang_idiv(a, b):
+def __mer_idiv(a, b):
     """Nim-style idiv: integer division truncating toward zero."""
     q = a // b
     if q < 0 and q * b != a:
@@ -13,45 +13,45 @@ def __mylang_idiv(a, b):
     return q
 
 
-def __mylang_each(cond):
+def __mer_each(cond):
     """`for <expr>`: an iterable is iterated, a bool loops while truthy
     (re-evaluating `cond` each round so the condition is polled)."""
     value = cond()
-    return __mylang_while(cond, value) if isinstance(value, bool) else value
+    return __mer_while(cond, value) if isinstance(value, bool) else value
 
 
-def __mylang_while(cond, value):
+def __mer_while(cond, value):
     while value:
         yield None
         value = cond()
 
 
 def main():
-    __mylang_if_1 = None
+    __mer_if_1 = None
     if cond:
-        __mylang_if_1 = "done"
-    __mylang_if_2 = None
+        __mer_if_1 = "done"
+    __mer_if_2 = None
     if cond:
-        __mylang_if_2 = "done"
+        __mer_if_2 = "done"
     elif cond:
-        __mylang_if_2 = "done"
-    __mylang_if_3 = None
+        __mer_if_2 = "done"
+    __mer_if_3 = None
     if cond:
-        __mylang_if_3 = "done"
+        __mer_if_3 = "done"
     elif cond:
-        __mylang_if_3 = "done"
+        __mer_if_3 = "done"
     else:
-        __mylang_if_3 = "done"
-    __mylang_if_4 = None
+        __mer_if_3 = "done"
+    __mer_if_4 = None
     if cond:
-        __mylang_if_4 = "done"
-    __mylang_if_5 = None
+        __mer_if_4 = "done"
+    __mer_if_5 = None
     if cond:
-        __mylang_if_5 = "done"
+        __mer_if_5 = "done"
     elif cond:
-        __mylang_if_5 = "done"
+        __mer_if_5 = "done"
     else:
-        __mylang_if_5 = "done"
+        __mer_if_5 = "done"
     a = ("done" if cond else None)
     a = ("done" if cond else ("done" if cond else "done"))
     return a

@@ -487,7 +487,7 @@ class VarAssignment(at, EmitsCode):
         if self.assign_operator == "%%=":
             # no Python compound form: expand to the irem helper
             # (accepted v1 trade-off: the target chain evaluates twice)
-            return [f"{pad}{target} = __mylang_irem({target}, {rhs})"], target
+            return [f"{pad}{target} = __mer_irem({target}, {rhs})"], target
         if self.assign_operator in ("and=", "or="):
             # Python has no compound logical assignment pre-3.10-style; the
             # walrus-free expansion is fine (target evaluates twice, v1)
@@ -546,7 +546,7 @@ def _alias_hoisted(block: list[str], code: str) -> str:
     where `__`-prefixed names are private-name-mangled) to a
     single-underscore alias, and append that alias assignment to the hoisted
     def's lines. Extracts the name from a header with or without parameters
-    (`def __mylang_block_1():` / `def __mylang_lambda_2(x):`) and matches
+    (`def __mer_block_1():` / `def __mer_lambda_2(x):`) and matches
     both bare function-object references and calls."""
     header = block[0]
     def_name = header.removeprefix("def ").split("(", 1)[0]
@@ -619,7 +619,7 @@ class TypeDefinition(at, EmitsCode):
         # and it must land *before* the class so the body can call it.
         # Defaults do NOT go in the signature: Python private-name-mangles
         # any __-prefixed identifier appearing in class scope (turning
-        # `__mylang_block_1()` into `_Default__mylang_block_1()`), so the
+        # `__mer_block_1()` into `_Default__mer_block_1()`), so the
         # default value is applied in the body via a `is None` check
         # instead. (v1: mer has no null, so passing an explicit None to
         # override a default cannot be expressed — acceptable.)
@@ -773,7 +773,7 @@ class TypeDefinitionTag(at, EmitsCode):
             # tag-body props are TypeAnnotationTypeOrNamed; the named ones
             # have `value: type`; emit all as positional fields
             field_names = [
-                ctx.mangled(p.value.value) if hasattr(p.value, "value") else "__mylang_anon"
+                ctx.mangled(p.value.value) if hasattr(p.value, "value") else "__mer_anon"
                 for p in props
                 if hasattr(p.value, "value")
             ]
@@ -1283,14 +1283,14 @@ class ForExpression(at, EmitsCode):
     def emit_stmt(self, ctx: EmitContext) -> tuple[list[str], str | None]:
         # `for <expr>`: an iterable is iterated (for-each); a bool loops
         # while truthy, the condition re-evaluated each round through the
-        # thunk (see __mylang_each in the preamble). The value is the last
+        # thunk (see __mer_each in the preamble). The value is the last
         # body value across iterations, None when the loop runs zero times
         pad = "    " * ctx.indent
         acc = ctx.fresh("for")
         lines = [f"{pad}{acc} = None"]
         iter_name = ctx.fresh("iter")
         cond = self.cond.emit_code(ctx)
-        lines.append(f"{pad}for {iter_name} in __mylang_each(lambda: ({cond})):")
+        lines.append(f"{pad}for {iter_name} in __mer_each(lambda: ({cond})):")
         body_ctx = ctx.indented()
         body_ctx.loop_depth = ctx.loop_depth + 1
         if self.binding.bind is not None:
@@ -1470,7 +1470,7 @@ class InfixOperatorExpression(at, EmitsCode):
         right = self.right_hand.emit_code(ctx)
         if not op.isidentifier() or op in ("and", "or", "not"):
             return f"({left} {op} {right})"
-        # non-Python operators route to helper calls: a %% b -> __mylang_irem(a, b)
+        # non-Python operators route to helper calls: a %% b -> __mer_irem(a, b)
         return f"{op}({left}, {right})"
 
 

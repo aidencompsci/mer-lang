@@ -150,7 +150,7 @@ class EmitContext:
     def fresh(self, base: str) -> str:
         while True:
             self._fresh_counter += 1
-            name = f"__mylang_{base}_{self._fresh_counter}"
+            name = f"__mer_{base}_{self._fresh_counter}"
             if name not in self._used_names:
                 self._used_names.add(name)
                 return name
@@ -174,7 +174,7 @@ class EmitContext:
     def block_name(self, base: str = "block") -> str:
         while True:
             self._fresh_counter += 1
-            name = f"__mylang_{base}_{self._fresh_counter}"
+            name = f"__mer_{base}_{self._fresh_counter}"
             if name not in self._used_names:
                 self._used_names.add(name)
                 return name

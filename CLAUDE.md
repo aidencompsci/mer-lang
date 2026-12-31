@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A Python implementation of **mer**, a programming language whose canonical domain is `mer-lang.dev`. The AST dataclasses double as the grammar definition. The Lark grammar is not written by hand — it is generated (in `./src/grammar.py`) by reflecting over pydantic dataclasses (in `./src/ast_models.py`).
 
-`mylang` is the legacy placeholder name; it survives in package metadata and generated identifiers (`__mylang_*`).
+Generated helper identifiers use the `__mer_*` prefix (reserved by the resolver).
 
 ## Commands
 

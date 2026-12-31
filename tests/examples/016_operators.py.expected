@@ -1,11 +1,11 @@
 from dataclasses import dataclass
 from typing import Any
-def __mylang_irem(a, b):
+def __mer_irem(a, b):
     """Nim-style irem: remainder with the sign of the dividend."""
-    return a - __mylang_idiv(a, b) * b
+    return a - __mer_idiv(a, b) * b
 
 
-def __mylang_idiv(a, b):
+def __mer_idiv(a, b):
     """Nim-style idiv: integer division truncating toward zero."""
     q = a // b
     if q < 0 and q * b != a:
@@ -13,14 +13,14 @@ def __mylang_idiv(a, b):
     return q
 
 
-def __mylang_each(cond):
+def __mer_each(cond):
     """`for <expr>`: an iterable is iterated, a bool loops while truthy
     (re-evaluating `cond` each round so the condition is polled)."""
     value = cond()
-    return __mylang_while(cond, value) if isinstance(value, bool) else value
+    return __mer_while(cond, value) if isinstance(value, bool) else value
 
 
-def __mylang_while(cond, value):
+def __mer_while(cond, value):
     while value:
         yield None
         value = cond()
@@ -33,7 +33,7 @@ def main():
     ((a / b))
     ((a // b))
     ((a % b))
-    (__mylang_irem(a, b))
+    (__mer_irem(a, b))
     ((a == b))
     ((a != b))
     ((a < b))
@@ -46,25 +46,25 @@ def main():
     ((a + 1))
     ((1 + a))
     (((a) + (a)))
-    def __mylang_block_1():
+    def __mer_block_1():
         return a
-    (((a) + __mylang_block_1()))
-    def __mylang_block_2():
+    (((a) + __mer_block_1()))
+    def __mer_block_2():
         return a
-    ((__mylang_block_2() + (a)))
-    def __mylang_block_3():
+    ((__mer_block_2() + (a)))
+    def __mer_block_3():
         return a
-    def __mylang_block_4():
+    def __mer_block_4():
         return a
-    ((__mylang_block_3() + __mylang_block_4()))
+    ((__mer_block_3() + __mer_block_4()))
     (((a + a)))
     ((a + a))
     ((((a + a)) + a))
-    def __mylang_block_5():
+    def __mer_block_5():
         return (a + a)
-    ((__mylang_block_5() + a))
+    ((__mer_block_5() + a))
     (((((a + a)) + a)))
-    def __mylang_block_6():
+    def __mer_block_6():
         return (a + a)
     return (set() + set())
 

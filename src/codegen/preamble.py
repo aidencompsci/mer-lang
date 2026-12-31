@@ -10,7 +10,7 @@ OPERATOR_TABLE: Final[Mapping[str, str]] = {
     "/": "/",
     "//": "//",
     "%": "%",
-    "%%": "__mylang_irem",
+    "%%": "__mer_irem",
     "==": "==",
     "!=": "!=",
     "<": "<",
@@ -31,12 +31,12 @@ OPERATOR_TABLE: Final[Mapping[str, str]] = {
 }
 
 OPERATOR_HELPERS: Final[str] = '''\
-def __mylang_irem(a, b):
+def __mer_irem(a, b):
     """Nim-style irem: remainder with the sign of the dividend."""
-    return a - __mylang_idiv(a, b) * b
+    return a - __mer_idiv(a, b) * b
 
 
-def __mylang_idiv(a, b):
+def __mer_idiv(a, b):
     """Nim-style idiv: integer division truncating toward zero."""
     q = a // b
     if q < 0 and q * b != a:
@@ -45,14 +45,14 @@ def __mylang_idiv(a, b):
 '''
 
 LOOP_HELPERS: Final[str] = '''\
-def __mylang_each(cond):
+def __mer_each(cond):
     """`for <expr>`: an iterable is iterated, a bool loops while truthy
     (re-evaluating `cond` each round so the condition is polled)."""
     value = cond()
-    return __mylang_while(cond, value) if isinstance(value, bool) else value
+    return __mer_while(cond, value) if isinstance(value, bool) else value
 
 
-def __mylang_while(cond, value):
+def __mer_while(cond, value):
     while value:
         yield None
         value = cond()

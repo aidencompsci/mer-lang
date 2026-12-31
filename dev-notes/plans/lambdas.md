@@ -102,15 +102,15 @@ difference from expression-position blocks: the emitted reference is the
 **function object name, not a call**.
 
 ```python
-def __mylang_lambda_1(x):
+def __mer_lambda_1(x):
     return (x + 1)
-add_one = __mylang_lambda_1
+add_one = __mer_lambda_1
 ```
 
 - `context.py` factors the common def-hoisting logic behind
   `hoist_stmt` and a new `hoist_lambda(ctx, params, body)` helper. Both
   share pending-hoist isolation, fresh-name generation (`block_name(base)`
-  -> `__mylang_<base>_N`, uniqueness checked against `_used_names`),
+  -> `__mer_<base>_N`, uniqueness checked against `_used_names`),
   relative context (indent 0, loop depth 0), and nested-hoist collection
   emitted before the body statements that reference them.
 - `LambdaExpression.emit_code` emits its parameter list and `hoist_lambda`
@@ -123,7 +123,7 @@ add_one = __mylang_lambda_1
   `__post_init__`, but their hoisted defs are emitted at module level before
   the class, so the default expression is rewritten to a single-underscore
   alias emitted alongside each def (`_alias_hoisted`, which accepts
-  parameterized headers such as `def __mylang_lambda_2(x):` and bare
+  parameterized headers such as `def __mer_lambda_2(x):` and bare
   function-object references as well as call forms).
 - Function signature defaults are emitted immediately before their `def`
   (Python evaluates defaults at def time) and isolated from body hoists. At

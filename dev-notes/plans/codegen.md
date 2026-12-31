@@ -244,14 +244,14 @@ The parts of Python that don't map operator-for-operator:
 ```python
 OPERATOR_TABLE: Final[Mapping[str, str]] = {
     "+": "+", ..., "and": "and", "or": "or",
-    "%%": "__mylang_irem",          # Nim-style irem: no Python operator
+    "%%": "__mer_irem",          # Nim-style irem: no Python operator
 }
-OPERATOR_HELPERS: Final[str] = "def __mylang_irem(a, b): ..."
+OPERATOR_HELPERS: Final[str] = "def __mer_irem(a, b): ..."
 PREAMBLE: Final[str] = OPERATOR_HELPERS  # grows: variant base classes, etc.
 ```
 
 Everything in `OPERATOR_TABLE` that isn't a Python operator routes to a helper
-call: `a %% b` → `__mylang_irem(a, b)`.
+call: `a %% b` → `__mer_irem(a, b)`.
 
 ### Emission mapping per construct
 
@@ -265,7 +265,7 @@ call: `a %% b` → `__mylang_irem(a, b)`.
 | `UseStatement` | Python imports: `use "pyray"` → `import pyray` (`:` in the path maps to `.`, the last segment is the bound name: `"core:fmt"` → `import core.fmt as fmt`); `use "pyray" as alias` → `import pyray as alias`; binds a module symbol (`SymbolKind.MODULE`) in module scope. `extern` blocks from `everything.mer` are not implemented — the Python backend imports Python packages (e.g. `use "pyray"` from the `raylib` PyPI package) directly |
 | `ExpressionBodyBlock` | expression sequence: last expr is the value |
 | `IfExpression` / continuations | conditional expression / `if`-`elif` |
-| `ForExpression` | loop over an iterable, or while a `bool` condition is truthy (runtime dispatch in `__mylang_each`: the condition is passed as a thunk so a bool condition is re-evaluated each round, while an iterable is evaluated once and iterated directly); the expression's value is the last value of the body across all iterations, typed `T \| None` because the loop may run zero times (**settled**). Emission: temp accumulator initialized to `None`, body result assigned each iteration, temp is the value. `for` is the only loop keyword — there is no `while` keyword and none will be added (decisions register #7) |
+| `ForExpression` | loop over an iterable, or while a `bool` condition is truthy (runtime dispatch in `__mer_each`: the condition is passed as a thunk so a bool condition is re-evaluated each round, while an iterable is evaluated once and iterated directly); the expression's value is the last value of the body across all iterations, typed `T \| None` because the loop may run zero times (**settled**). Emission: temp accumulator initialized to `None`, body result assigned each iteration, temp is the value. `for` is the only loop keyword — there is no `while` keyword and none will be added (decisions register #7) |
 | `BreakExpression` / `ContinueExpression` | Python `break` / `continue` statements; compile-time error when used outside a `for` body or in expression position |
 | `MatchExpression` | (post-desugar) `IfExpression` chain — never emitted directly. Case-body bindings emit as assignments to the case scope's variables |
 | `ListLiteralExpression` / `Set` / `Map` | list/set/dict literals |
@@ -273,7 +273,7 @@ call: `a %% b` → `__mylang_irem(a, b)`.
 | `InfixOperatorExpression` | via `OPERATOR_TABLE` |
 | `VarDeclaration` (destructuring) | 1 ident: plain assignment; N: tuple-unpack |
 | `VarAssignment` | (post-desugar) plain `=` assignment |
-| `LambdaExpression` | hoisted nested `def __mylang_lambda_N(params):` just before the use site, emitting the function-object name (not a call); bare params are comma-separated and untyped in v1, body forms shared with named functions (see [lambdas.md](lambdas.md)) |
+| `LambdaExpression` | hoisted nested `def __mer_lambda_N(params):` just before the use site, emitting the function-object name (not a call); bare params are comma-separated and untyped in v1, body forms shared with named functions (see [lambdas.md](lambdas.md)) |
 
 **Block-as-expression is the hardest single mapping** and the main thing to
 prototype first: mer bodies are `{ a; b; c }` expressions; Python has no
@@ -282,11 +282,11 @@ needed in expression position, emit a named function just before the use site
 and call it in that position:
 
 ```python
-def __mylang_block_1():
+def __mer_block_1():
     x = 1
     return x + 1
 # ...the expression position then contains:
-__mylang_block_1()
+__mer_block_1()
 ```
 
 One mechanism for all blocks — including the top-level function bodies, which
@@ -379,7 +379,7 @@ green, plus the new compile suite where noted.
 - **M5 — Types + tags.** `TypeDefinition` / `Tag` / `Alias`, struct init,
   `match` lowering with case-scope bindings. Examples `010`, `011`,
   `027`–`030`. Also lands the resolver's reserved-name rule (definitions
-  starting `__mylang_` are rejected) so the first helper can't collide.
+  starting `__mer_` are rejected) so the first helper can't collide.
 - **M6 — Control flow + collections.** `if`/`elif`, `for`, list/set/map
   literals and annotations. Remaining examples; `everything.mer.expected`.
 - **M7 — positions.py real implementation** (LSP groundwork, can land any
@@ -398,9 +398,9 @@ unless noted), plus #7 on loop keywords:
 | 2 | Compound-assign double evaluation on chains (`a.b += 1`) | **Accepted for v1** — the chain evaluates twice; documented, no temp lowering |
 | 3 | Maybe-annotations (`int?` / `int?ErrType`) | V1: resolver checks annotation shape (and that a named `ErrType` resolves); backend drops `?` at emit; maybe-values are unconstructible in v1 — deferred: value representation + elimination via `match` |
 | 4 | `for`-expression value | The last body value across iterations, `T \| None` for the zero-iteration case |
-| 5 | Block-as-expression mechanism | **Hoisting, always** — every block in expression position emits a named `def __mylang_block_<n>()` just before the use site and a call to it in that position; one mechanism, no inline-thunk fast path |
-| 6 | Mangled-name collisions with PREAMBLE helpers | Helpers own the `__mylang_` prefix; the resolver rejects user definitions starting with `__mylang_` (loud error, readable output preserved). Module-level in Python, so no dunder-mangling side effects |
-| 7 | `while` keyword | **Will not be added** — explicitly rejected. `for` is the language's only loop keyword: a `bool` condition loops while truthy and an iterable is a for-each (runtime dispatch in `__mylang_each`), so a `while` keyword would duplicate `for <bool cond>`. Loop control is `break` and `continue` (statements inside a `for` body; compile-time error outside a loop or in expression position) |
+| 5 | Block-as-expression mechanism | **Hoisting, always** — every block in expression position emits a named `def __mer_block_<n>()` just before the use site and a call to it in that position; one mechanism, no inline-thunk fast path |
+| 6 | Mangled-name collisions with PREAMBLE helpers | Helpers own the `__mer_` prefix; the resolver rejects user definitions starting with `__mer_` (loud error, readable output preserved). Module-level in Python, so no dunder-mangling side effects |
+| 7 | `while` keyword | **Will not be added** — explicitly rejected. `for` is the language's only loop keyword: a `bool` condition loops while truthy and an iterable is a for-each (runtime dispatch in `__mer_each`), so a `while` keyword would duplicate `for <bool cond>`. Loop control is `break` and `continue` (statements inside a `for` body; compile-time error outside a loop or in expression position) |
 | 8 | Comments | `#` line comments are lexer-ignored (`%ignore COMMENT`), so they never enter the AST or emitted code — no comment nodes in codegen. If preservation is wanted later, it needs an explicit AST/trivia redesign |
 
 **Still open** (deferred with v1 stances, revisit when a second consumer

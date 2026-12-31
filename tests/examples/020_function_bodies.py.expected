@@ -1,11 +1,11 @@
 from dataclasses import dataclass
 from typing import Any
-def __mylang_irem(a, b):
+def __mer_irem(a, b):
     """Nim-style irem: remainder with the sign of the dividend."""
-    return a - __mylang_idiv(a, b) * b
+    return a - __mer_idiv(a, b) * b
 
 
-def __mylang_idiv(a, b):
+def __mer_idiv(a, b):
     """Nim-style idiv: integer division truncating toward zero."""
     q = a // b
     if q < 0 and q * b != a:
@@ -13,14 +13,14 @@ def __mylang_idiv(a, b):
     return q
 
 
-def __mylang_each(cond):
+def __mer_each(cond):
     """`for <expr>`: an iterable is iterated, a bool loops while truthy
     (re-evaluating `cond` each round so the condition is polled)."""
     value = cond()
-    return __mylang_while(cond, value) if isinstance(value, bool) else value
+    return __mer_while(cond, value) if isinstance(value, bool) else value
 
 
-def __mylang_while(cond, value):
+def __mer_while(cond, value):
     while value:
         yield None
         value = cond()
@@ -62,14 +62,14 @@ def other():
 def other():
     return "strING"
 def other():
-    __mylang_match_1 = None
-    __mylang_subject_2 = (n)
-    return __mylang_match_1
+    __mer_match_1 = None
+    __mer_subject_2 = (n)
+    return __mer_match_1
 def other(n):
-    __mylang_match_2 = None
-    __mylang_subject_3 = (n)
-    if __mylang_subject_3 == one:
-        __mylang_match_2 = 1
-    elif __mylang_subject_3 == _:
-        __mylang_match_2 = 0
-    return __mylang_match_2
+    __mer_match_2 = None
+    __mer_subject_3 = (n)
+    if __mer_subject_3 == one:
+        __mer_match_2 = 1
+    elif __mer_subject_3 == _:
+        __mer_match_2 = 0
+    return __mer_match_2
