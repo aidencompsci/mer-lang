@@ -151,11 +151,8 @@ fn draw(game: Game) {
 }
 
 fn main() {
-    # This raylib wheel bundles GLFW with native Wayland support, which picks
-    # the Wayland backend and exposes fractional scaling. That either pads the
-    # window or scales raylib's bitmap font by a non-integer factor. Force X11
-    # (via XWayland) to match older raylib builds and render 1:1.
-    rl.glfw_init_hint(rl.GLFW_PLATFORM, rl.GLFW_PLATFORM_X11)
+    # Uses the SDL backend (raylib_sdl), which renders 1:1 without the
+    # fractional-scaling issues of the native Wayland GLFW wheel.
     rl.init_window(800, 600, "mylang + Raylib")
     rl.set_target_fps(60)
 
