@@ -390,7 +390,7 @@ def _members_of(doc: Document, t: TypeExpr) -> list[str]:
     if isinstance(t, ExternalType):
         return [
             member.name for member in module_class_members(t.module, t.name)
-        ] + _free_methods_of(doc, t.name)
+        ] + _free_methods_of(doc, f"{t.module}.{t.name}")
     return []
 
 
@@ -418,8 +418,9 @@ def _methods_of(doc: Document, sym: Symbol) -> list[str]:
 
 def _free_methods_of(doc: Document, type_name: str) -> list[str]:
     # FREE methods named for this receiver type: `fn double(self: int)` /
-    # `fn add(self: Vector2, ...)` on a type not defined in this module is
-    # the FREE-function sugar (037 corpus, external Python classes)
+    # `fn add(self: pyray.Vector2, ...)` on a type not defined in this
+    # module is the FREE-function sugar (037 corpus, external Python
+    # classes are matched by their full `module.Class` path)
     from src.codegen.context import ReceiverKind
 
     out: list[str] = []

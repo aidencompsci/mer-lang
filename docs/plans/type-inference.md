@@ -128,7 +128,8 @@ already walks annotations for shape; this reads the same nodes for
 
 | annotation | type |
 |---|---|
-| `RawTypeAnnotation` `User` | `TypeRef(User symbol)` if module-defined; a primitive name (`int`, `string`, …) → `Primitive`; otherwise a class exported by an imported Python module (`use "pyray"` + `Vector2`) → `ExternalType(module, name)` (first matching import wins); anything else → `Unknown` |
+| `RawTypeAnnotation` `User` | `TypeRef(User symbol)` if module-defined; a primitive name (`int`, `string`, …) → `Primitive`; anything else → `Unknown` (bare names never reach into imported Python modules — `Vector2` is not in scope after `use "pyray"`) |
+| `QualifiedTypeAnnotation` `pyray.Vector2` | leading name must resolve to a `use` module binding in scope (including `const alias = use ...`), and the class to a class exported by that Python module → `ExternalType(module, name)`; otherwise `Unknown` |
 | `ListTypeAnnotation` `[T]` | `ListType(annotation_to_type(T))` — same for Set/Map/Tuple |
 | `FunctionTypeAnnotation` | `FuncType(...)` |
 | `TypeTypeAnnotation` (type-of-type) | `Unknown` in v1 |
@@ -170,7 +171,7 @@ inferred).
 |---|---|
 | `Primitives` `10` / `1.5` / `"s"` / `true` | `Primitive(int / float / string / bool)` |
 | `Ident` / `FcallIdent` / `StructInitIdent` | referenced symbol's `type_` (functions → their `FuncType`); a `use` import binding (MODULE symbol) → `ModuleType(module path)` |
-| External module member call/property (`pyray.get_mouse_position()`, `pyray.RAYWHITE`) | metadata from `codegen/external_modules.py` (installed `.pyi`/`.py` or runtime fallback); Python annotations convert to `TypeExpr` (`int`/`float`/`str`/`bool`, containers, `Optional`/unions, external class names → `ExternalType(module, name)`); class constructors return `ExternalType`; unannotated/unsupported → `Unknown` |
+| External module member call/property (`pyray.get_mouse_position()`, `pyray.RAYWHITE`) | metadata from `codegen/external_modules.py` (installed `.pyi`/`.py` or runtime fallback); Python annotations convert to `TypeExpr` (`int`/`float`/`str`/`bool`, containers, `Optional`/unions, external class names → `ExternalType(module, name)`); class constructors return `ExternalType`; unannotated/unsupported → `Unknown`. Inferred `ExternalType`s render with the full module path (`pyray.Vector2`) |
 | `TypeInitializationExpression` `User{...}` | `TypeRef(User)`; variant init → `TypeRef(tag base)`; alias → its target if representable, else `Unknown` |
 | `FunctionCallExpression` `f(args)` | callee `FuncType.ret`; non-function callee / no signature → `Unknown` |
 | `VarDeclaration` `let x = e` | type of `e` binds to every bound ident's symbol; destructuring of a `TupleType` binds element-wise, otherwise each ident gets `Unknown` (never the whole-RHS type — `let a, b = pair` must not claim both are the pair) |

@@ -14,7 +14,9 @@ this file is the at-a-glance state.
   attached methods (`user.` → `age`, `get_age`); primitive receivers get
   their FREE methods (`5.` → `double`); imported Python modules expose
   their public members (`pyray.`), and external classes expose their
-  fields plus FREE methods defined for them (`mouse.` → `x`, `y`, `add`).
+  fields plus FREE methods defined for them with a module-qualified
+  annotation (`fn add(self: pyray.Vector2)` → `mouse.` offers `x`, `y`,
+  `add`).
   Mid-typing works (`user.|`, `user.|ag`) via the prefix-parse repair (see
   plan). The `.` is a declared trigger character, so the client requests
   the list the moment it's pressed — and always gets the *full* member

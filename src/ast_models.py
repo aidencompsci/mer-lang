@@ -810,6 +810,8 @@ def _annotation_root_name(ann: "TypeAnnotation") -> str | None:
     """Best-effort Python name for a type annotation (annotations are
     dropped at emit; aliases still want *some* target)."""
     annot = ann.annot if isinstance(ann, TypeAnnotation) else ann
+    if isinstance(annot, QualifiedTypeAnnotation):
+        return f"{annot.module}.{annot.name}"
     if hasattr(annot, "type") and isinstance(getattr(annot, "type"), Ident):
         return str(annot.type)
     return None
@@ -988,6 +990,20 @@ class RawTypeAnnotation(at, EmitsCode):
 
 
 @dataclass
+class QualifiedTypeAnnotation(at, EmitsCode):
+    """`module.Type` in annotation position, e.g. `self: pyray.Vector2`.
+    The module must name a `use` binding in scope; a bare `Vector2` is not
+    looked up through imports (it is Unknown unless defined locally)."""
+
+    module: Ident
+    dot: Literals["."]
+    name: Ident
+
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ""
+
+
+@dataclass
 class TupleTypeAnnotation(at, al, EmitsCode):
     open = "("
     types: Repeater[TypeAnnotation, ","]
@@ -1001,6 +1017,7 @@ class TupleTypeAnnotation(at, al, EmitsCode):
 class TypeAnnotation(at, EmitsCode):
     annot: (
         RawTypeAnnotation
+        | QualifiedTypeAnnotation
         | ListTypeAnnotation
         | SetTypeAnnotation
         | MapTypeAnnotation

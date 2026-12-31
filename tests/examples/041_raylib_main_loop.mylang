@@ -1,7 +1,7 @@
 use "pyray"
 
 # method on an external Python type: FREE-function sugar
-fn add(self: Vector2, other: Vector2) { pyray.vector2_add(self, other) }
+fn add(self: pyray.Vector2, other: pyray.Vector2) { pyray.vector2_add(self, other) }
 
 fn main() {
     pyray.init_window(800, 450, "mylang raylib")

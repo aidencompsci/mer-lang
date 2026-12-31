@@ -91,7 +91,7 @@ type User {
 fn get_age(self: User): self.age
 
 # a method on an imported Python class
-fn add(self: Vector2, other: Vector2) {
+fn add(self: pyray.Vector2, other: pyray.Vector2) {
   pyray.vector2_add(self, other)
 }
 
@@ -185,7 +185,7 @@ fn probe() {
         "pyray.Vector2"
         in (
             hover_markup(
-                hdoc, token_position(HOVER, "self: Vector2", offset=6)
+                hdoc, token_position(HOVER, "self: pyray.Vector2", offset=12)
             )
             or ""
         ),
@@ -303,7 +303,7 @@ fn probe() {
         module_completions('use "no_such_module_mylang"', "no_such_module_mylang") == [],
     )
     external_instance = """use "pyray"
-fn add(self: Vector2, other: Vector2) { pyray.vector2_add(self, other) }
+fn add(self: pyray.Vector2, other: pyray.Vector2) { pyray.vector2_add(self, other) }
 fn probe() {
   let mouse = pyray.get_mouse_position()
   mouse.
@@ -316,6 +316,40 @@ fn probe() {
     check(
         "mouse. completes Vector2 fields and FREE methods",
         member_completions(etdoc, Position(etline, edot)) == ["add", "x", "y"],
+    )
+    bare_instance = """use "pyray"
+fn add(self: Vector2, other: Vector2) { pyray.vector2_add(self, other) }
+fn probe() {
+  let mouse = pyray.get_mouse_position()
+  mouse.
+}
+"""
+    btdoc = build_document(URI, bare_instance)
+    btlines = bare_instance.split("\n")
+    btline = next(i for i, line in enumerate(btlines) if line.strip() == "mouse.")
+    btdot = btlines[btline].index(".") + 1
+    check(
+        "bare Vector2 method is not attached to pyray.Vector2",
+        member_completions(btdoc, Position(btline, btdot)) == ["x", "y"],
+    )
+    bare_fn = """use "pyray"
+fn add(self: Vector2, other: Vector2) { pyray.vector2_add(self, other) }
+"""
+    bfdoc = build_document(URI, bare_fn)
+    check(
+        "bare Vector2 self type is unknown",
+        "self: ?"
+        in (
+            hover_markup(
+                bfdoc,
+                token_position(bare_fn, "vector2_add(self", offset=len("vector2_add(")),
+            )
+            or ""
+        ),
+    )
+    check(
+        "bare Vector2 annotation resolves to nothing",
+        hover_markup(bfdoc, token_position(bare_fn, "self: Vector2", offset=6)) is None,
     )
 
     # --- diagnostics (TI-5 query core) ---------------------------------------

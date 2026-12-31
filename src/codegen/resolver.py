@@ -30,6 +30,7 @@ from src.ast_models import (
     InitializationParamNamed,
     MatchExpression,
     MatchExpressionCase,
+    QualifiedTypeAnnotation,
     RawTypeAnnotation,
     TypeAnnotation,
     TypeDefinition,
@@ -48,6 +49,7 @@ from src.codegen.context import (
     Symbol,
     SymbolKind,
 )
+from src.codegen.external_modules import module_member
 
 RESERVED_PREFIX = "__mylang_"
 
@@ -144,11 +146,29 @@ def resolve(module) -> ResolvedModule:
         if first.name not in ("self", "type"):
             continue
         annot = first.type.annot
-        if not isinstance(annot, RawTypeAnnotation):
+        if isinstance(annot, RawTypeAnnotation):
+            type_name = str(annot.type)
+            py_prefix = type_name
+            type_sym = acc.module.lookup(type_name)
+        elif isinstance(annot, QualifiedTypeAnnotation):
+            class_name = str(annot.name)
+            py_prefix = class_name
+            module_sym = acc.module.lookup(str(annot.module))
+            if (
+                module_sym is not None
+                and module_sym.kind is SymbolKind.MODULE
+                and module_sym.module is not None
+                and (member := module_member(module_sym.module, class_name)) is not None
+                and member.kind == "class"
+            ):
+                type_name = f"{module_sym.module}.{class_name}"
+            else:
+                type_name = f"{annot.module}.{class_name}"
+            type_sym = None
+        else:
             continue
         fn_sym = acc.module.lookup(str(item.name))
-        type_name = str(annot.type)
-        if (type_sym := acc.module.lookup(type_name)) is not None:
+        if type_sym is not None:
             # base case: receiver type defined in this module -> real method
             kind = ReceiverKind.INSTANCE if str(first.name) == "self" else ReceiverKind.CLASS
             fn_sym.method = MethodBinding(type_sym=type_sym, kind=kind, node=item)
@@ -163,7 +183,7 @@ def resolve(module) -> ResolvedModule:
             fn_sym.method = MethodBinding(
                 type_sym=None, kind=kind, type_name=type_name, node=item
             )
-            fn_sym.py_name = f"{type_name}_{fn_sym.py_name}"
+            fn_sym.py_name = f"{py_prefix}_{fn_sym.py_name}"
         acc.methods[id(item)] = fn_sym
         # record the def-name reference so FunctionDefinition.emit_code
         # (ctx.mangled(item.name)) sees the possibly-renamed py_name —
@@ -216,6 +236,13 @@ def _walk_type_annotation(acc: _Acc, ann, scope: Scope) -> None:
     if isinstance(ann, TypeAnnotation):
         _walk_type_annotation(acc, ann.annot, scope)
         _walk_type_annotation(acc, ann.maybe, scope)
+        return
+    if isinstance(ann, QualifiedTypeAnnotation):
+        # `pyray.Vector2`: the leading name is a module binding in scope;
+        # the class name is a member of that Python module, never a local
+        # scope lookup (so a local `type Vector2` cannot shadow it)
+        if (sym := scope.lookup(str(ann.module))) is not None and sym.kind is SymbolKind.MODULE:
+            acc.references[id(ann.module)] = sym
         return
     if isinstance(ann, Expression):
         # TypeTypeAnnotation fields and InitializationParamNamed carry

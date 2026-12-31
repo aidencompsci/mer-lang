@@ -51,7 +51,8 @@ class MethodBinding:
     - alt: the receiver type is builtin/imported/otherwise not defined here
       (type_sym is None, kind FREE) -> there is no class we own to attach
       to, so the fn stays a plain function but the resolver renames it
-      `T_fn` (type_name records the source spelling of T), and
+      `T_fn` (type_name records the canonical receiver type: `int`,
+      `pyray.Vector2`; the emitted prefix uses the short class name), and
       `recv.fn(args)` at call sites is sugar for `T_fn(recv, args)`."""
 
     type_sym: "Symbol | None"

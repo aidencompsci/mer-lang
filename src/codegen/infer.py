@@ -52,6 +52,7 @@ from src.ast_models import (
     ParenExpression,
     PrefixLogicalOperator,
     Primitives,
+    QualifiedTypeAnnotation,
     RawTypeAnnotation,
     SetLiteralExpression,
     SetTypeAnnotation,
@@ -412,6 +413,11 @@ def annotation_to_type(acc: _Acc, ann) -> TypeExpr:
         if not isinstance(t, Unknown):
             acc.typed(ann.type, t)
         return t
+    if isinstance(ann, QualifiedTypeAnnotation):
+        t = _qualified_name_to_type(acc, ann)
+        if not isinstance(t, Unknown):
+            acc.typed(ann.name, t)
+        return t
     if isinstance(ann, (Ident, FcallIdent, StructInitIdent)):
         t = _name_to_type(acc, ann)
         if not isinstance(t, Unknown):
@@ -449,15 +455,27 @@ def _name_to_type(acc: _Acc, name_node) -> TypeExpr:
         return Primitive(name)
     if (sym := acc.module_scope.lookup(name)) is not None and sym.kind in TYPE_KINDS:
         return TypeRef(sym)
-    # a bare annotation name not defined locally may name a class exported
-    # by an imported Python module (`use "pyray"` -> `self: Vector2`).
-    # Search imports in source order; first matching class wins.
-    for sym in acc.module_scope.symbols.values():
-        if sym.kind is not SymbolKind.MODULE or sym.module is None:
-            continue
-        member = module_member(sym.module, name)
-        if member is not None and member.kind == "class":
-            return ExternalType(sym.module, name)
+    # Bare names do not reach into imported Python modules: `use "pyray"`
+    # brings the module binding into scope, not its members. An external
+    # class must be written qualified (`pyray.Vector2`).
+    return UNKNOWN
+
+
+def _qualified_name_to_type(acc: _Acc, ann: QualifiedTypeAnnotation) -> TypeExpr:
+    """`module.Class` in annotation position: the module segment must be a
+    `use` binding in scope (including `const alias = use ...`), and the
+    class must be exported by that Python module."""
+    module_sym = acc.module_scope.lookup(str(ann.module))
+    if (
+        module_sym is None
+        or module_sym.kind is not SymbolKind.MODULE
+        or module_sym.module is None
+    ):
+        return UNKNOWN
+    class_name = str(ann.name)
+    member = module_member(module_sym.module, class_name)
+    if member is not None and member.kind == "class":
+        return ExternalType(module_sym.module, class_name)
     return UNKNOWN
 
 
