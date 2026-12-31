@@ -2,8 +2,8 @@
 
 [mer-lang.dev](https://mer-lang.dev) · [GitHub](https://github.com/aidencompsci/mer-lang)
 
-mer is an experimental programming language, targeting Python for the time
-being, with a likewise basic LSP.
+mer is an experimental programming language focused on succinct,
+expression-based syntax.
 
 > **Status:** mer is under active development. The language, compiler, and
 > tooling are still evolving. AI coding tools were used in this language's

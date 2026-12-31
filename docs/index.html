@@ -3,18 +3,178 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>mer</title>
-  <meta name="description" content="mer is a programming language.">
+  <title>mer — small language, made to express</title>
+  <meta name="description" content="mer is an experimental programming language focused on succinct, expression-based syntax.">
+  <meta name="theme-color" content="#f7fafc" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f1720" media="(prefers-color-scheme: dark)">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main>
-    <p class="eyebrow">mer-lang.dev</p>
-    <h1>mer</h1>
-    <p class="lede">A programming language.</p>
-    <nav>
-      <a href="https://github.com/aidencompsci/mer-lang">GitHub</a>
-    </nav>
-  </main>
+  <div class="page">
+    <header class="topbar">
+      <a class="brand" href="https://mer-lang.dev" aria-label="mer home">
+        <span class="mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M4.5 18V7.5L12 14l7.5-6.5V18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <span>mer</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#syntax">Syntax</a>
+        <a href="#start">Get started</a>
+        <a class="gh" href="https://github.com/aidencompsci/mer-lang">GitHub <span aria-hidden="true">↗</span></a>
+      </nav>
+    </header>
+
+    <section class="hero">
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="pulse"></span>mer-lang.dev · early preview</p>
+          <h1>Small language.<span class="accent">Made to express.</span></h1>
+          <p class="lede">mer is an experimental programming language focused on succinct, expression-based syntax.</p>
+          <div class="actions">
+            <a class="btn primary" href="https://github.com/aidencompsci/mer-lang">View on GitHub <span aria-hidden="true">↗</span></a>
+            <a class="btn secondary" href="#syntax">Jump to syntax <span aria-hidden="true">↓</span></a>
+          </div>
+          <div class="meta" aria-label="Highlights">
+            <span class="chip">Succinct syntax</span>
+            <span class="chip">Expression-first</span>
+            <span class="chip">Built-in LSP</span>
+          </div>
+        </div>
+
+        <div class="editor" aria-label="mer code example">
+          <div class="editor-bar">
+            <div class="traffic" aria-hidden="true"><span></span><span></span><span></span></div>
+            <span class="file-tab">hello.mer</span>
+            <button class="copy" id="copyBtn" type="button">Copy</button>
+          </div>
+          <pre class="code" id="code"><code><span class="line"><span class="kw">type</span> <span class="ty">Point</span> {</span><span class="line">    x: <span class="ty">int</span>,</span><span class="line">    y: <span class="ty">int</span>,</span><span class="line">}</span><span class="line"> </span><span class="line"><span class="kw">fn</span> <span class="fn">length_squared</span>(<span class="self">self</span>: <span class="ty">Point</span>):</span><span class="line">    (<span class="self">self</span>.x * <span class="self">self</span>.x) + (<span class="self">self</span>.y * <span class="self">self</span>.y)</span><span class="line"> </span><span class="line"><span class="kw">fn</span> <span class="fn">main</span>() {</span><span class="line">    <span class="kw">let</span> a = <span class="ty">Point</span>{x: <span class="num">3</span>, y: <span class="num">4</span>}</span><span class="line">    <span class="kw">let</span> b = <span class="ty">Point</span>{x: <span class="num">1</span>, y: <span class="num">2</span>}</span><span class="line">    <span class="kw">let</span> points = <span class="ty">list</span>[a, b]</span><span class="line">    <span class="kw">for</span> points <span class="kw">let</span> p {</span><span class="line">        <span class="fn">print</span>(p.length_squared())</span><span class="line">    }</span><span class="line">}</span></code></pre>
+          <div class="editor-run">
+            <span><span class="prompt">$</span> make run hello.mer</span>
+            <span class="out">→ 25 · 5</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="section-head">
+        <div>
+          <span class="kicker">What’s inside</span>
+          <h2>Short, expressive, and editor-friendly.</h2>
+        </div>
+      </div>
+      <div class="features">
+        <article class="card">
+          <span class="num">01</span>
+          <h3>Short &amp; Sweet</h3>
+          <p>Syntax that doesn’t clutter: compact declarations, method sugar, and a small set of keywords.</p>
+        </article>
+        <article class="card">
+          <span class="num">02</span>
+          <h3>Expressions All the Way Down</h3>
+          <p>Control flow produces values: <code>if</code>, <code>match</code>, and <code>for</code> are expressions, and blocks evaluate to their final expression.</p>
+        </article>
+        <article class="card">
+          <span class="num">03</span>
+          <h3>LSP / Editor Support</h3>
+          <p>The built-in language server brings hover, member completion, go-to-definition, find references, signature help, and optional type diagnostics.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="syntax">
+      <div class="section-head">
+        <div>
+          <span class="kicker">A taste of mer</span>
+          <h2>Familiar shapes, quietly opinionated.</h2>
+        </div>
+      </div>
+      <div class="snippets">
+        <div class="snippet">
+          <div class="snippet-bar"><span>methods.mer</span><span class="tag">types + methods</span></div>
+          <pre><code><span class="kw">type</span> <span class="ty">User</span> {
+    age: <span class="ty">int</span>,
+}
+
+<span class="c"># self: instance method (extension method)</span>
+<span class="kw">fn</span> <span class="fn">get_age</span>(self: <span class="ty">User</span>): self.age
+
+<span class="c"># type: static / class method</span>
+<span class="kw">fn</span> <span class="fn">new</span>(type: <span class="ty">User</span>, age: <span class="ty">int</span>): <span class="ty">User</span>{age}
+
+<span class="kw">fn</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> user = <span class="ty">User</span>.new(<span class="num">10</span>)
+    <span class="fn">print</span>(user.get_age())
+}</code></pre>
+        </div>
+        <div class="snippet">
+          <div class="snippet-bar"><span>flow.mer</span><span class="tag">for + match</span></div>
+          <pre><code><span class="kw">fn</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> xs = <span class="ty">list</span>[<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>]
+    <span class="kw">let</span> doubled = <span class="kw">for</span> xs <span class="kw">let</span> n { n * <span class="num">2</span> }
+    <span class="kw">let</span> label = <span class="kw">match</span> <span class="num">2</span> {
+        <span class="kw">case</span> <span class="num">1</span> <span class="str">"one"</span>
+        <span class="kw">case</span> <span class="num">2</span> <span class="str">"two"</span>
+        <span class="kw">case</span> other <span class="str">"other"</span>
+    }
+    <span class="fn">print</span>(label)  <span class="c"># two</span>
+    <span class="fn">print</span>(doubled)  <span class="c"># [2, 4, 6]</span>
+}</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="start">
+      <div class="section-head">
+        <div>
+          <span class="kicker">Try it locally</span>
+          <h2>Clone, run, and poke around.</h2>
+        </div>
+      </div>
+      <p class="start-requirement">Requires Python 3.14+ and <code>uv</code>. The Makefile handles the rest.</p>
+      <pre class="terminal"><span class="prompt">$</span> git clone git@github.com:aidencompsci/mer-lang.git
+<span class="prompt">$</span> cd mer-lang
+<span class="prompt">$</span> make run tests/examples/036_semantics_smoke.mer
+<span class="dim"># compile → resolve → desugar → run</span></pre>
+      <div class="start-footer">
+        <span>Editor support for Neovim 0.11+ is in the README.</span>
+        <a href="https://github.com/aidencompsci/mer-lang">Read the README <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span><strong>mer</strong> · mer-lang.dev</span>
+      <span>Early-stage and under active development.</span>
+      <a href="https://github.com/aidencompsci/mer-lang">GitHub <span aria-hidden="true">↗</span></a>
+    </footer>
+  </div>
+
+  <script>
+    const copyBtn = document.getElementById('copyBtn');
+    const codeEl = document.getElementById('code');
+    copyBtn.addEventListener('click', async () => {
+      const text = Array.from(codeEl.querySelectorAll('.line'))
+        .map(line => line.textContent.trim() === '' ? '' : line.textContent)
+        .join('\n');
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch (_) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      copyBtn.textContent = 'Copied';
+      setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1400);
+    });
+  </script>
 </body>
 </html>
