@@ -1,0 +1,186 @@
+# Desktop/native translation of Program.fs. Browser/Emscripten support is
+# intentionally out of scope for now.
+
+use "pyray" as rl
+use "random"
+
+type Box {
+    color: rl.Color,
+    center: rl.Vector2,
+    lifetime: float,
+    alive: bool
+}
+
+fn get_position(self: Box, size: float) rl.Vector2 {
+    rl.Vector2(self.center.x - size / 2.0, self.center.y - size / 2.0)
+}
+
+fn random(type: Box, color: rl.Color) Box {
+    Box{
+        color: color,
+        center: rl.Vector2(
+            random.random() * rl.get_screen_width(),
+            random.random() * rl.get_screen_height()
+        ),
+        lifetime: 0.0,
+        alive: true
+    }
+}
+
+type Difficulty {
+    spawn_attempts: int,
+    spawn_rate: float,
+    growth_rate: float,
+    start_size: float,
+    max_size: float,
+    box_limit: int
+}
+
+fn normal(type: Difficulty) Difficulty {
+    Difficulty{
+        spawn_attempts: 1,
+        spawn_rate: 0.01,
+        growth_rate: 3.0,
+        start_size: 5.0,
+        max_size: 100.0,
+        box_limit: 50
+    }
+}
+
+fn get_box_size(start_size: float, max_size: float, lifetime: float, growth_rate: float) float {
+    min(start_size * lifetime * growth_rate, max_size)
+}
+
+fn get_points(start_size: float, max_size: float, lifetime: float, growth_rate: float) float {
+    # maybe * game.difficulty.score_multiplier?
+    (get_box_size(start_size, max_size, lifetime, growth_rate) / max_size) * 100.0
+}
+
+type Lives {
+    current: int,
+    total: int
+}
+
+type Game {
+    boxes: list[Box],
+    difficulty: Difficulty,
+    points: int,
+    lives: Lives
+}
+
+fn init() Game {
+    Game{
+        boxes: list[],
+        difficulty: Difficulty.normal(),
+        points: 0,
+        lives: Lives{current: 3, total: 3}
+    }
+}
+
+fn update(game: Game) {
+    let dt = rl.get_frame_time()
+    let mouse = rl.get_mouse_position()
+
+    for game.boxes let box {
+        box.lifetime += dt
+
+        let box_size = get_box_size(
+            game.difficulty.start_size,
+            game.difficulty.max_size,
+            box.lifetime,
+            game.difficulty.growth_rate
+        )
+
+        let box_pos = box.get_position(box_size)
+        let collision = rl.check_collision_point_rec(
+            mouse,
+            rl.Rectangle(box_pos.x, box_pos.y, box_size, box_size)
+        )
+
+        if collision {
+            box.alive = false
+            game.points += int(get_points(
+                game.difficulty.start_size,
+                game.difficulty.max_size,
+                box.lifetime,
+                game.difficulty.growth_rate
+            ))
+        }
+
+        if box_size >= game.difficulty.max_size {
+            game.lives.current -= 1
+            box.alive = false
+        }
+    }
+
+    # You have to pop the boxes before new ones spawn, easier game means higher cap, harder means sucks to suck
+    let survivors = list[]
+    for game.boxes let box {
+        if box.alive {
+            survivors.append(box)
+        }
+    }
+    game.boxes = survivors
+
+    if len(game.boxes) < game.difficulty.box_limit {
+        # F# `0 to spawn_attempts` is inclusive on both ends.
+        for range(0, game.difficulty.spawn_attempts + 1) {
+            let spawn_attempt = random.random()
+            if spawn_attempt < game.difficulty.spawn_rate {
+                game.boxes.insert(0, Box.random(rl.PURPLE))
+            }
+        }
+    }
+}
+
+fn draw(game: Game) {
+    rl.clear_background(rl.RAYWHITE)
+
+    for game.boxes let box {
+        # boxes should start small and grow over time, you get more points if you kill them while they're small
+        # once the boxes max out in size they should start to fade and disappear?
+        let box_life_size = get_box_size(
+            game.difficulty.start_size,
+            game.difficulty.max_size,
+            box.lifetime,
+            game.difficulty.growth_rate
+        )
+
+        rl.draw_rectangle_v(
+            box.get_position(box_life_size),
+            rl.Vector2(box_life_size, box_life_size),
+            box.color
+        )
+    }
+
+    rl.draw_fps(12, 12)
+    rl.draw_text("Boxes: " + str(len(game.boxes)), 12, 12 + 20, 20, rl.DARKGRAY)
+    rl.draw_text("Points: " + str(game.points), 12, 12 + 40, 20, rl.DARKGRAY)
+
+    for range(0, game.lives.total) let i {
+        let alive = i < game.lives.current
+        let xoff = (i * 22) + 20
+        let yoff = 82
+        rl.draw_circle(xoff, yoff, 10.0, rl.GRAY)
+
+        if alive {
+            rl.draw_circle(xoff, yoff, 8.0, rl.RED)
+        }
+    }
+}
+
+fn main() {
+    rl.init_window(800, 600, "mylang + Raylib")
+    rl.set_target_fps(60)
+
+    let game = init()
+
+    for not rl.window_should_close() {
+        update(game)
+        rl.begin_drawing()
+        draw(game)
+        rl.end_drawing()
+    }
+
+    rl.close_window()
+}
