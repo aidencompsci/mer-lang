@@ -12,12 +12,15 @@ this file is the at-a-glance state.
   no type is inferred. `Unknown`/untyped → no hover.
 - [x] **member completion** — after `.`: the receiver type's fields +
   attached methods (`user.` → `age`, `get_age`); primitive receivers get
-  their FREE methods (`5.` → `double`). Mid-typing works (`user.|`,
-  `user.|ag`) via the prefix-parse repair (see plan). The `.` is a
-  declared trigger character, so the client requests the list the moment
-  it's pressed — and always gets the *full* member list (the query core
-  drops the partial word before re-parsing, it never filters by prefix).
-  Only triggers after `.` — no identifier-list completion.
+  their FREE methods (`5.` → `double`); imported Python modules expose
+  their public members (`pyray.`), and external classes expose their
+  fields plus FREE methods defined for them (`mouse.` → `x`, `y`, `add`).
+  Mid-typing works (`user.|`, `user.|ag`) via the prefix-parse repair (see
+  plan). The `.` is a declared trigger character, so the client requests
+  the list the moment it's pressed — and always gets the *full* member
+  list (the query core drops the partial word before re-parsing, it never
+  filters by prefix). Only triggers after `.` — no identifier-list
+  completion.
 - [x] **go-to-definition** — on a name: the source location of its
   defining symbol. Works from use sites *and* definition sites.
 - [x] **find references** — on a name: every location resolving to the

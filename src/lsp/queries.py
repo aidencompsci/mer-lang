@@ -384,11 +384,13 @@ def _members_of(doc: Document, t: TypeExpr) -> list[str]:
             return []
         return list(_fields_of(doc, t.symbol)) + _methods_of(doc, t.symbol)
     if isinstance(t, Primitive):
-        return _free_methods_of(doc, t)
+        return _free_methods_of(doc, t.name)
     if isinstance(t, ModuleType):
         return list(module_members(t.module))
     if isinstance(t, ExternalType):
-        return [member.name for member in module_class_members(t.module, t.name)]
+        return [
+            member.name for member in module_class_members(t.module, t.name)
+        ] + _free_methods_of(doc, t.name)
     return []
 
 
@@ -414,9 +416,10 @@ def _methods_of(doc: Document, sym: Symbol) -> list[str]:
     return out
 
 
-def _free_methods_of(doc: Document, t: Primitive) -> list[str]:
-    # FREE methods named for this primitive: `fn double(self: int)` with
-    # int builtin (not module-defined) is the 037 corpus's sugar
+def _free_methods_of(doc: Document, type_name: str) -> list[str]:
+    # FREE methods named for this receiver type: `fn double(self: int)` /
+    # `fn add(self: Vector2, ...)` on a type not defined in this module is
+    # the FREE-function sugar (037 corpus, external Python classes)
     from src.codegen.context import ReceiverKind
 
     out: list[str] = []
@@ -424,7 +427,7 @@ def _free_methods_of(doc: Document, t: Primitive) -> list[str]:
         binding = fn_sym.method
         if binding is None or binding.kind is not ReceiverKind.FREE:
             continue
-        if binding.type_name == t.name:
+        if binding.type_name == type_name:
             out.append(str(fn_sym.name))
     return out
 

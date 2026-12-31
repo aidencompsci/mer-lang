@@ -80,7 +80,8 @@ def run_checks() -> bool:
     check("hover literal (int)", "int" in (hover_markup(doc, lit) or ""))
 
     # --- hover on member accesses -----------------------------------------
-    HOVER = """use "pyray"
+    HOVER = """# comments are ignored by the parser
+use "pyray"
 const rl = use "pyray"
 use "math"
 type User {
@@ -88,6 +89,11 @@ type User {
 }
 
 fn get_age(self: User): self.age
+
+# a method on an imported Python class
+fn add(self: Vector2, other: Vector2) {
+  pyray.vector2_add(self, other)
+}
 
 fn probe() {
   pyray.init_window(800, 600, "x")
@@ -98,6 +104,8 @@ fn probe() {
   math.pi
   let mouse = pyray.get_mouse_position()
   mouse.x
+  let offset = mouse.add(mouse)
+  mouse.add(mouse).x
   let user = User{age: 10}
   user.age
 }
@@ -157,6 +165,50 @@ fn probe() {
         in (
             hover_markup(hdoc, token_position(HOVER, "mouse.x", offset=6)) or ""
         ),
+    )
+    check(
+        "hover external method call shows typed signature",
+        "add: fn(Vector2, Vector2) Vector2"
+        in (
+            hover_markup(hdoc, token_position(HOVER, "mouse.add", offset=6)) or ""
+        ),
+    )
+    check(
+        "hover external method result (offset: Vector2)",
+        "offset: Vector2"
+        in (
+            hover_markup(hdoc, token_position(HOVER, "offset =", offset=0)) or ""
+        ),
+    )
+    check(
+        "hover external annotation (Vector2)",
+        "Vector2"
+        in (
+            hover_markup(
+                hdoc, token_position(HOVER, "self: Vector2", offset=6)
+            )
+            or ""
+        ),
+    )
+    check(
+        "hover method self in body (self: Vector2)",
+        "self: Vector2"
+        in (
+            hover_markup(
+                hdoc,
+                token_position(HOVER, "vector2_add(self", offset=len("vector2_add(")),
+            )
+            or ""
+        ),
+    )
+    sh = signature_help(
+        hdoc, token_position(HOVER, "mouse.add(", offset=len("mouse.add("))
+    )
+    check(
+        "signature help external method",
+        sh is not None
+        and sh.label == "add(self: Vector2, other: Vector2) -> Vector2"
+        and sh.active == 1,
     )
     check(
         "hover user.age shows field type",
@@ -251,6 +303,7 @@ fn probe() {
         module_completions('use "no_such_module_mylang"', "no_such_module_mylang") == [],
     )
     external_instance = """use "pyray"
+fn add(self: Vector2, other: Vector2) { pyray.vector2_add(self, other) }
 fn probe() {
   let mouse = pyray.get_mouse_position()
   mouse.
@@ -258,10 +311,11 @@ fn probe() {
 """
     etdoc = build_document(URI, external_instance)
     etlines = external_instance.split("\n")
-    edot = etlines[3].index(".") + 1
+    etline = next(i for i, line in enumerate(etlines) if line.strip() == "mouse.")
+    edot = etlines[etline].index(".") + 1
     check(
-        "mouse. completes Vector2 fields",
-        member_completions(etdoc, Position(3, edot)) == ["x", "y"],
+        "mouse. completes Vector2 fields and FREE methods",
+        member_completions(etdoc, Position(etline, edot)) == ["add", "x", "y"],
     )
 
     # --- diagnostics (TI-5 query core) ---------------------------------------

@@ -1,0 +1,8 @@
+# comments are ignored by the lexer and never enter the AST
+fn main() {
+    # comment on its own line
+    let x = 1 # trailing comment
+    print(x) # print one
+    # '#' inside a string is part of the string
+    print("# not a comment")
+}

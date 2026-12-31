@@ -22,9 +22,11 @@ from src.py_ast_reflection import PyFieldDefinition, get_class_fields
 
 constants = r"""
     NAME: /[a-zA-Z_][a-zA-Z_0-9]*/
+    COMMENT: /#[^\n]*/
     %import common.NAME
     %import common.WS
     %ignore WS
+    %ignore COMMENT
 """
 
 

@@ -396,6 +396,7 @@ unless noted), plus #7 on loop keywords:
 | 5 | Block-as-expression mechanism | **Hoisting, always** — every block in expression position emits a named `def __mylang_block_<n>()` just before the use site and a call to it in that position; one mechanism, no inline-thunk fast path |
 | 6 | Mangled-name collisions with PREAMBLE helpers | Helpers own the `__mylang_` prefix; the resolver rejects user definitions starting with `__mylang_` (loud error, readable output preserved). Module-level in Python, so no dunder-mangling side effects |
 | 7 | `while` keyword | **Will not be added** — explicitly rejected. `for` is the language's only loop keyword: a `bool` condition loops while truthy and an iterable is a for-each (runtime dispatch in `__mylang_each`), so a `while` keyword would duplicate `for <bool cond>`. Loop control is `break` and `continue` (statements inside a `for` body; compile-time error outside a loop or in expression position) |
+| 8 | Comments | `#` line comments are lexer-ignored (`%ignore COMMENT`), so they never enter the AST or emitted code — no comment nodes in codegen. If preservation is wanted later, it needs an explicit AST/trivia redesign |
 
 **Still open** (deferred with v1 stances, revisit when a second consumer
 arrives): the maybe-value representation (#3's deferred half), and the

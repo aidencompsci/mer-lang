@@ -100,6 +100,19 @@ CASES = [
     ('use "pyray"', "let x = pyray.get_mouse_position().x", "x", "float"),
     ('use "pyray"', "let v = pyray.Vector2(1.0, 2.0)", "v", "Vector2"),
     ('use "math"', "let p = math.pi", "p", "float"),
+    # methods on external Python classes: annotation resolves through import
+    (
+        'use "pyray"\nfn add(self: Vector2, other: Vector2) { pyray.vector2_add(self, other) }',
+        "let a = pyray.Vector2(1.0, 2.0)\nlet b = pyray.Vector2(3.0, 4.0)\nlet c = a.add(b)",
+        "c",
+        "Vector2",
+    ),
+    (
+        'use "pyray"\nfn add(self: Vector2, other: Vector2) { pyray.vector2_add(self, other) }',
+        "let mouse = pyray.get_mouse_position()",
+        "self",
+        "Vector2",
+    ),
 ]
 
 

@@ -126,7 +126,7 @@ already walks annotations for shape; this reads the same nodes for
 
 | annotation | type |
 |---|---|
-| `RawTypeAnnotation` `User` | `TypeRef(User symbol)` if module-defined, else `Primitive`/`Unknown` by name (`int`, `string`, … → `Primitive`; anything else → `Unknown`) |
+| `RawTypeAnnotation` `User` | `TypeRef(User symbol)` if module-defined; a primitive name (`int`, `string`, …) → `Primitive`; otherwise a class exported by an imported Python module (`use "pyray"` + `Vector2`) → `ExternalType(module, name)` (first matching import wins); anything else → `Unknown` |
 | `ListTypeAnnotation` `[T]` | `ListType(annotation_to_type(T))` — same for Set/Map/Tuple |
 | `FunctionTypeAnnotation` | `FuncType(...)` |
 | `TypeTypeAnnotation` (type-of-type) | `Unknown` in v1 |
@@ -227,7 +227,9 @@ stub). Queries once all three exist:
 - **member completion** after `.`: receiver type → if `TypeRef`, the
   definition's fields + its methods (INSTANCE and CLASS both apply;
   CLASS gets a `new(...)`-style signature); if `Primitive`, the FREE
-  methods bound to that primitive name.
+  methods bound to that primitive name; if `ModuleType` / `ExternalType`,
+  the imported Python module's / class's members plus FREE methods bound
+  to that external class name.
 - **signature help / call completion**: callee's `FuncType.params`.
 
 None of this compiles, so the LSP pipeline is exactly

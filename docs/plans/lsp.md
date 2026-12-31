@@ -20,9 +20,9 @@ A language server over `parse → correlate → resolve → infer`, answering:
   member's signature/type (`init_window(width: int, height: int, title: str) -> None`,
   `RAYWHITE: Color`); on any expression → its inferred type
 - **member completion** after `.` → the receiver type's fields + methods,
-  the FREE methods for a primitive receiver, the public members of an
-  imported Python module (`use "pyray"` → `pyray.`), or an external class's
-  fields/methods (`mouse.` after `pyray.get_mouse_position()`)
+  the FREE methods for a primitive or external receiver, the public members
+  of an imported Python module (`use "pyray"` → `pyray.`), or an external
+  class's fields/methods (`mouse.` after `pyray.get_mouse_position()`)
 - **go-to-definition** on a name → the source location of its defining
   symbol
 - **find references** on a name → every source location that resolves to
@@ -243,7 +243,7 @@ identifier-list completion stays deferred).
 | feature | reads | notes |
 |---|---|---|
 | hover | `references` *or* `definitions` → `symbol.type_` (kind as fallback); dot-chain member → `field_types` (local), `modules.module_member` (external module signature/type/doc), or `modules.module_class_member` (external class field/method); else `expr_types[id(node)]` | `format_type`; `Unknown` renders as kind-only / no hover |
-| member completion | repaired prefix-parse; receiver = innermost typed expr ending at the `.` → `typed.field_types` + `resolved.methods` (`INSTANCE` + `CLASS`; FREE only for primitive receivers) | `TypeRef` → definition's fields + methods; `Primitive` → FREE methods named for that primitive; `ModuleType` → the module's public names (`codegen/external_modules.py`: `.pyi` stub/source AST on `sys.path`, cached; runtime `dir()` only for builtin/frozen/extension modules, output captured); `ExternalType` → external class fields/methods; anything else → `[]` |
+| member completion | repaired prefix-parse; receiver = innermost typed expr ending at the `.` → `typed.field_types` + `resolved.methods` (`INSTANCE` + `CLASS`; FREE for primitive and external receivers) | `TypeRef` → definition's fields + methods; `Primitive` → FREE methods named for that primitive; `ModuleType` → the module's public names (`codegen/external_modules.py`: `.pyi` stub/source AST on `sys.path`, cached; runtime `dir()` only for builtin/frozen/extension modules, output captured); `ExternalType` → external class fields/methods + FREE methods named for the class; anything else → `[]` |
 | go-to-definition | `symbol_at` → its `Symbol` → `Symbol.node`'s span | works from definition sites too (both maps consulted) |
 | references | every name node whose `symbol_at` result `is` the symbol | definition site included (LSP convention) |
 

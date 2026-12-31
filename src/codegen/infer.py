@@ -408,9 +408,15 @@ def annotation_to_type(acc: _Acc, ann) -> TypeExpr:
             return MaybeType(inner, err)
         return inner
     if isinstance(ann, RawTypeAnnotation):
-        return _name_to_type(acc, ann.type)
+        t = _name_to_type(acc, ann.type)
+        if not isinstance(t, Unknown):
+            acc.typed(ann.type, t)
+        return t
     if isinstance(ann, (Ident, FcallIdent, StructInitIdent)):
-        return _name_to_type(acc, ann)
+        t = _name_to_type(acc, ann)
+        if not isinstance(t, Unknown):
+            acc.typed(ann, t)
+        return t
     if isinstance(ann, ListTypeAnnotation):
         return ListType(annotation_to_type(acc, ann.list_type))
     if isinstance(ann, SetTypeAnnotation):
@@ -443,6 +449,15 @@ def _name_to_type(acc: _Acc, name_node) -> TypeExpr:
         return Primitive(name)
     if (sym := acc.module_scope.lookup(name)) is not None and sym.kind in TYPE_KINDS:
         return TypeRef(sym)
+    # a bare annotation name not defined locally may name a class exported
+    # by an imported Python module (`use "pyray"` -> `self: Vector2`).
+    # Search imports in source order; first matching class wins.
+    for sym in acc.module_scope.symbols.values():
+        if sym.kind is not SymbolKind.MODULE or sym.module is None:
+            continue
+        member = module_member(sym.module, name)
+        if member is not None and member.kind == "class":
+            return ExternalType(sym.module, name)
     return UNKNOWN
 
 
