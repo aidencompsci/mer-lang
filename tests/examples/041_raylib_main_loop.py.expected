@@ -1,0 +1,41 @@
+from dataclasses import dataclass
+from typing import Any
+def __mylang_irem(a, b):
+    """Nim-style irem: remainder with the sign of the dividend."""
+    return a - __mylang_idiv(a, b) * b
+
+
+def __mylang_idiv(a, b):
+    """Nim-style idiv: integer division truncating toward zero."""
+    q = a // b
+    if q < 0 and q * b != a:
+        q += 1
+    return q
+
+
+def __mylang_each(cond):
+    """`for <expr>`: an iterable is iterated, a bool loops while truthy
+    (re-evaluating `cond` each round so the condition is polled)."""
+    value = cond()
+    return __mylang_while(cond, value) if isinstance(value, bool) else value
+
+
+def __mylang_while(cond, value):
+    while value:
+        yield None
+        value = cond()
+
+
+import pyray
+def main():
+    (pyray.init_window(800, 450, "mylang raylib"))
+    (pyray.set_target_fps(60))
+    __mylang_for_1 = None
+    for __mylang_iter_2 in __mylang_each(lambda: ((not pyray.window_should_close()))):
+        (pyray.begin_drawing())
+        (pyray.clear_background(pyray.RAYWHITE))
+        (pyray.draw_text("hello from mylang", 190, 200, 20, pyray.RAYWHITE))
+        __mylang_for_1 = pyray.end_drawing()
+    return pyray.close_window()
+
+main()

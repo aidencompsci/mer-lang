@@ -1,0 +1,7 @@
+use "math"
+const alias = use "math"
+
+fn main() {
+    print(math.floor(3.7))
+    print(alias.ceil(1.2))
+}

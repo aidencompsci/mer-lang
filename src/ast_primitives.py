@@ -18,6 +18,8 @@ restricted_ident_set = [
     "and",
     "or",
     "let",
+    "const",
+    "use",
     "true",
     "false",
     "list",
@@ -28,6 +30,8 @@ restricted_ident_set = [
 restricted_idents: str = "|".join(restricted_ident_set)
 restricted_fcall_set = [
     "let",
+    "const",
+    "use",
     "true",
     "false",
     "break",

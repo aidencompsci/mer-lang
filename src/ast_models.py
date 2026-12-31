@@ -1,3 +1,4 @@
+from keyword import iskeyword
 from typing import Literal
 
 from lark import Transformer
@@ -27,9 +28,49 @@ from src.codegen.context import (
 
 
 @dataclass
+class UseStatement(at, EmitsCode):
+    """`use "pyray"` — import a Python module. `:` separates path segments
+    (`"core:fmt"` -> `core.fmt`, Python's package separator); the module is
+    bound in module scope under its last segment."""
+
+    use_ = "use"
+    path: String
+
+    def module_and_name(self) -> tuple[str, str]:
+        module = str(self.path)[1:-1].replace(":", ".")
+        return module, module.rsplit(".", 1)[-1]
+
+    def emit_code(self, ctx: EmitContext) -> str:
+        module, name = self.module_and_name()
+        py_name = f"{name}_" if iskeyword(name) else name
+        if module == py_name:
+            return f"import {module}"
+        return f"import {module} as {py_name}"
+
+
+@dataclass
+class ConstUseStatement(at, EmitsCode):
+    """`const alias = use "pyray"` — import bound to an explicit name."""
+
+    const = "const"
+    name: Ident
+    eq: Literals["="]
+    use_: UseStatement
+
+    def emit_code(self, ctx: EmitContext) -> str:
+        module, _ = self.use_.module_and_name()
+        return f"import {module} as {ctx.mangled(self.name)}"
+
+
+@dataclass
 class Start(at, al, EmitsCode):
     start: list[
-        FunctionDefinition | TypeDefinition | TypeDefinitionTag | TypeDefinitionAlias
+        FunctionDefinition
+        | TypeDefinition
+        | TypeDefinitionTag
+        | TypeDefinitionAlias
+        | UseStatement
+        | ConstUseStatement
     ]
 
     def emit_code(self, ctx: EmitContext) -> str:

@@ -16,6 +16,7 @@ class SymbolKind(Enum):
     TYPE_TAG = "type_tag"
     TYPE_ALIAS = "type_alias"
     LOCAL = "local"
+    MODULE = "module"
 
 
 @dataclass

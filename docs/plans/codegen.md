@@ -261,6 +261,7 @@ call: `a %% b` → `__mylang_irem(a, b)`.
 | `TypeDefinition` | class with `__init__` |
 | `TypeDefinitionTag` | base class + one variant class per `TagBodyVariant` |
 | `TypeDefinitionAlias` | class alias / `TypeAlias`-style assignment |
+| `UseStatement` / `ConstUseStatement` | Python imports: `use "pyray"` → `import pyray` (`:` in the path maps to `.`, the last segment is the bound name: `"core:fmt"` → `import core.fmt as fmt`); `const alias = use "pyray"` → `import pyray as alias`; both bind a module symbol (`SymbolKind.MODULE`) in module scope. `extern` blocks from `everything.mylang` are not implemented — the Python backend imports Python packages (e.g. `use "pyray"` from the `raylib` PyPI package) directly |
 | `ExpressionBodyBlock` | expression sequence: last expr is the value |
 | `IfExpression` / continuations | conditional expression / `if`-`elif` |
 | `ForExpression` | loop over an iterable, or while a `bool` condition is truthy (runtime dispatch in `__mylang_each`: the condition is passed as a thunk so a bool condition is re-evaluated each round, while an iterable is evaluated once and iterated directly); the expression's value is the last value of the body across all iterations, typed `T \| None` because the loop may run zero times (**settled**). Emission: temp accumulator initialized to `None`, body result assigned each iteration, temp is the value. `for` is the only loop keyword — there is no `while` keyword and none will be added (decisions register #7) |

@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 
 from src.ast_models import (
     AssignableChainItem,
+    ConstUseStatement,
     DestructuringPattern,
     DotChainItem,
     Expression,
@@ -35,6 +36,7 @@ from src.ast_models import (
     TypeDefinitionAlias,
     TypeDefinitionTag,
     TypeInitializationBodyProperty,
+    UseStatement,
     VarDeclaration,
 )
 from src.ast_primitives import FcallIdent, Ident, StructInitIdent
@@ -111,6 +113,22 @@ def resolve(module) -> ResolvedModule:
                 TypeDefinitionAlias: SymbolKind.TYPE_ALIAS,
             }[type(item)]
             acc.bind(item.name, kind, acc.module, defining=item)
+        elif isinstance(item, UseStatement):
+            # `use "pyray"`: the module binds under its last path segment;
+            # the statement itself is the definition site (no name token)
+            _, name = item.module_and_name()
+            acc.module.declare(
+                Symbol(
+                    name=name,
+                    kind=SymbolKind.MODULE,
+                    scope=acc.module,
+                    node=item,
+                    py_name=name,
+                )
+            )
+        elif isinstance(item, ConstUseStatement):
+            # `const rl = use "pyray"`: the alias binds the module
+            acc.bind(item.name, SymbolKind.MODULE, acc.module, defining=item)
 
     # --- method attachment: a module-level fn whose first arg is `self: T`
     # is an instance method of T; `type: T` is a classmethod (the type
@@ -290,6 +308,11 @@ def _walk_any(acc: _Acc, node, scope: Scope) -> None:
         # type-definition property (a field key, never a variable). A
         # FunctionArg reaching the generic walk is the second kind.
         _walk_type_annotation(acc, node.type, scope)
+        return
+
+    if isinstance(node, (UseStatement, ConstUseStatement)):
+        # imports bind in module scope (handled in resolve()); the path
+        # string is not a lookup and the alias is a definition, not a use
         return
 
     # ---- scopes introduced by specific nodes ----

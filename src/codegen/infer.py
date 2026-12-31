@@ -245,8 +245,10 @@ def infer(module, resolved: ResolvedModule) -> TypedModule:
         if isinstance(item, FunctionDefinition):
             if (fn_sym := acc.definition(item.name)) is not None:
                 fn_sym.type_ = _fn_signature(acc, item)
-        else:
+        elif isinstance(item, (TypeDefinition, TypeDefinitionTag, TypeDefinitionAlias)):
             _collect_type_definition(acc, item)
+        # import statements (`use` / `const ... = use`) define module
+        # symbols with no type to collect; skip them
 
     for item in module.start:
         if isinstance(item, FunctionDefinition):
