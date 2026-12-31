@@ -1,7 +1,7 @@
 """Python builtin functions and types, modeled for type inference.
 
 The language emits Python directly, so Python's builtins (`len`, `range`,
-`min`, `int`, ...) are callable in mylang source without an import. The
+`min`, `int`, ...) are callable in mer source without an import. The
 resolver binds them in module scope (only when the user has not defined or
 imported the same name) and inference consults `builtin_call_type` for the
 result of calling one. Many builtins are generic or variadic, which the
@@ -29,7 +29,7 @@ from src.codegen.types import (
     join,
 )
 
-# Public builtin names that are valid mylang identifiers. Python keywords
+# Public builtin names that are valid mer identifiers. Python keywords
 # (None/True/False/...) are excluded: they cannot be referenced by Ident.
 BUILTIN_NAMES = frozenset(
     name

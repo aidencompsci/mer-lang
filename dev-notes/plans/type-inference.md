@@ -90,7 +90,7 @@ class ExternalType(TypeExpr):
     module: str                       # imported Python module path
     name: str                         # class/type name (`Vector2`)
     # rendered with the full path (`pyray.Vector2`), since the bare
-    # class name is not in mylang scope
+    # class name is not in mer scope
 
 @dataclass(frozen=True)
 class ListType(TypeExpr):  elem: TypeExpr

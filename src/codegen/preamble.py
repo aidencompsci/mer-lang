@@ -1,7 +1,7 @@
 from typing import Final
 from collections.abc import Mapping
 
-# mylang operator -> Python. Entries that aren't Python operators route to a
+# mer operator -> Python. Entries that aren't Python operators route to a
 # helper defined in OPERATOR_HELPERS.
 OPERATOR_TABLE: Final[Mapping[str, str]] = {
     "+": "+",

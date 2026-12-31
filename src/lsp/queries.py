@@ -145,7 +145,7 @@ def hover_markup(doc: Document, pos: Position) -> str | None:
     """`name: Type` for a name (its symbol's `type_`, else kind as a
     fallback); for a member access, the field's type or the external
     module member's signature; else the expression's inferred type; else
-    None. Markdown fence tagged `mylang` (plan decision #6)."""
+    None. Markdown fence tagged `mer` (plan decision #6)."""
     node = node_at(doc, pos)
     if node is None:
         return None
@@ -326,7 +326,7 @@ def _field_decl_hover_markup(doc: Document, node) -> str | None:
 
 
 def _fence(body: str) -> str:
-    return f"```mylang\n{body}\n```"
+    return f"```mer\n{body}\n```"
 
 
 # ------------------------------------------------------------- go to definition

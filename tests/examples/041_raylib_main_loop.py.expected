@@ -30,7 +30,7 @@ import pyray
 def Vector2_add(self, other):
     return pyray.vector2_add(self, other)
 def main():
-    (pyray.init_window(800, 450, "mylang raylib"))
+    (pyray.init_window(800, 450, "mer raylib"))
     (pyray.set_target_fps(60))
     mouse = pyray.get_mouse_position()
     origin = pyray.Vector2(0.0, 0.0)
@@ -39,7 +39,7 @@ def main():
     for __mylang_iter_2 in __mylang_each(lambda: ((not pyray.window_should_close()))):
         (pyray.begin_drawing())
         (pyray.clear_background(pyray.RAYWHITE))
-        (pyray.draw_text("hello from mylang", 190, 200, 20, pyray.RAYWHITE))
+        (pyray.draw_text("hello from mer", 190, 200, 20, pyray.RAYWHITE))
         __mylang_for_1 = pyray.end_drawing()
     return pyray.close_window()
 

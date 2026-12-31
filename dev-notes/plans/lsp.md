@@ -212,7 +212,7 @@ document, not the original.
 LanguageServer`, lsprotocol types):
 
 ```python
-server = LanguageServer("mylang-lsp", "0.1.0")
+server = LanguageServer("mer-lsp", "0.1.0")
 
 @server.feature(TEXT_DOCUMENT_HOVER)
 def hover(ls, params: HoverParams) -> Hover | None: ...
@@ -250,10 +250,10 @@ identifier-list completion stays deferred).
 
 ### Markup
 
-Hover returns `MarkupContent(kind=Markdown, value=f"```mylang\n{src}\n```\n{type}")`
+Hover returns `MarkupContent(kind=Markdown, value=f"```mer\n{src}\n```\n{type}")`
 — a fenced block with the source text and the type on the next line,
 matching the type-inference doc's rendering (`user: User`). Keep the
-language tag `mylang`; unknown-language fences render as plain text
+language tag `mer`; unknown-language fences render as plain text
 everywhere, no client-side setup needed.
 
 ## Module layout
@@ -364,7 +364,7 @@ same as every prior milestone.
 | 3 | Parse-failure documents? | Empty answers (`None`/`[]`), never raise; Earley editor path is future work |
 | 4 | Completion scope | Member completion only in v1; scope-symbol identifier completion deferred — signature help landed later via [its own plan](signature-help.md) |
 | 5 | Diagnostics | Not wired here — TI-5, behind a `workspace/configuration` flag, unchanged from the type-inference plan |
-| 6 | Hover markup | Markdown fence (` ```mylang `), source text + type |
+| 6 | Hover markup | Markdown fence (` ```mer `), source text + type |
 | 7 | Tests | Two new suites, zero corpus/golden churn, zero new test dependencies |
 | 8 | External-module member completion | `ModuleType` + `ExternalType` (infer) with metadata from `codegen/external_modules.py`: static `.pyi`/`.py` AST lookup, cached; no module execution when a readable file exists. Builtin/frozen/extension fallback imports with stdout/stderr captured; failures yield `[]` |
 

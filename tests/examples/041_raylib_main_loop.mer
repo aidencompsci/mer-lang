@@ -4,7 +4,7 @@ use "pyray"
 fn add(self: pyray.Vector2, other: pyray.Vector2) { pyray.vector2_add(self, other) }
 
 fn main() {
-    pyray.init_window(800, 450, "mylang raylib")
+    pyray.init_window(800, 450, "mer raylib")
     pyray.set_target_fps(60)
 
     let mouse = pyray.get_mouse_position()
@@ -14,7 +14,7 @@ fn main() {
     for not pyray.window_should_close() {
         pyray.begin_drawing()
         pyray.clear_background(pyray.RAYWHITE)
-        pyray.draw_text("hello from mylang", 190, 200, 20, pyray.RAYWHITE)
+        pyray.draw_text("hello from mer", 190, 200, 20, pyray.RAYWHITE)
         pyray.end_drawing()
     }
     pyray.close_window()

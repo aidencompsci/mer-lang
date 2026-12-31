@@ -143,7 +143,7 @@ assert bad_pub is not None, "bad doc publishes a non-empty diagnostic set"
 d = bad_pub["diagnostics"][0]
 print("published diagnostic:", d["message"], d["range"])
 assert "other" in d["message"], d["message"]
-assert d["severity"] == 1 and d["source"] == "mylang"
+assert d["severity"] == 1 and d["source"] == "mer"
 
 # --- TI-5: flag flips off → empty publish clears the squiggles ---
 PUBLISHED.clear()

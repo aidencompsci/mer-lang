@@ -6,7 +6,7 @@ this file is the at-a-glance state.
 
 ## Currently supported
 
-- [x] **hover** — on a name: `` ```mylang `` fenced `name: Type`
+- [x] **hover** — on a name: `` ```mer `` fenced `name: Type`
   (`user: User`, `get_age: fn(User) int`); on any other expression: its
   inferred type (`int` on a literal). Falls back to the symbol kind when
   no type is inferred. `Unknown`/untyped → no hover.
@@ -38,7 +38,7 @@ this file is the at-a-glance state.
 
 - [x] **diagnostics (opt-in)** — `type_errors` from inference, published
   as `textDocument/publishDiagnostics` only when the client sets
-  `mylang.diagnostics: true` via `workspace/configuration`. Read lazily
+  `mer.diagnostics: true` via `workspace/configuration`. Read lazily
   at first `didOpen`, reread on `didChangeConfiguration`; flipping off
   publishes `[]` to clear. Off by default — the corpus's torture file
   (`017`) deliberately contains arity errors. See [the diagnostics
@@ -65,5 +65,5 @@ this file is the at-a-glance state.
 The query core (everything except the wire handlers) is exercised by
 `make test-lsp` — no pygls import needed. Correlation by
 `make test-positions`. Editor smoke: point Neovim
-(`vim.lsp.config`/`vim.lsp.enable`, `filetypes = { "mylang" }`) at
+(`vim.lsp.config`/`vim.lsp.enable`, `filetypes = { "mer" }`) at
 `python -m src.lsp.server` over stdio.

@@ -1,7 +1,7 @@
 """External Python module member lookup for inference, completion, and hover.
 
 `use "pyray"` binds a module symbol in the language, but the module's
-members live in Python, not in the mylang source. Look them up without
+members live in Python, not in the mer source. Look them up without
 executing the module whenever a stub or source file is available: find
 the installed `.pyi` / `.py` on `sys.path` and collect its public
 top-level declarations with `ast`. Stubs prefer the stub; imports are
@@ -11,7 +11,7 @@ files imports count because `import` binds a name.
 Each member also carries the Python annotation needed by inference:
 function return annotations, value/constant annotations, and class field
 annotations. The annotation stays as source text here; `infer` converts
-it into the mylang `TypeExpr` model.
+it into the mer `TypeExpr` model.
 
 Only when no file exists (builtin, frozen, or extension modules such as
 `math`) do we import the module to read `dir()` — with stdout/stderr

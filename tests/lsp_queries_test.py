@@ -309,7 +309,7 @@ fn probe() {
     )
     check(
         "missing module completion -> []",
-        module_completions('use "no_such_module_mylang"', "no_such_module_mylang") == [],
+        module_completions('use "no_such_module_mer"', "no_such_module_mer") == [],
     )
     external_instance = """use "pyray"
 fn add(self: pyray.Vector2, other: pyray.Vector2) { pyray.vector2_add(self, other) }

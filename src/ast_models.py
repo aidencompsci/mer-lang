@@ -315,7 +315,7 @@ class FunctionCallArgs(at, al, EmitsCode):
     args: Repeater[FunctionCallArg, ","]
 
     def emit_code(self, ctx: EmitContext) -> str:
-        # Python requires positional args before keyword args; mylang's
+        # Python requires positional args before keyword args; mer's
         # grammar allows them interleaved, so partition first
         positional = []
         named = []
@@ -621,7 +621,7 @@ class TypeDefinition(at, EmitsCode):
         # any __-prefixed identifier appearing in class scope (turning
         # `__mylang_block_1()` into `_Default__mylang_block_1()`), so the
         # default value is applied in the body via a `is None` check
-        # instead. (v1: mylang has no null, so passing an explicit None to
+        # instead. (v1: mer has no null, so passing an explicit None to
         # override a default cannot be expressed — acceptable.)
         hoisted = ctx.take_hoisted(0)
         arg_names = list(by_name)
@@ -652,7 +652,7 @@ class TypeDefinition(at, EmitsCode):
             # defaults apply in __post_init__ (a dunder, so class-body name
             # mangling never touches the block alias it may call): the
             # signature stays uniform (`field = None`) and v1 cannot express
-            # an explicit None to override a default (mylang has no null)
+            # an explicit None to override a default (mer has no null)
             lines.append(f"{body_pad}def __post_init__(self):")
             for a, default in defaults.items():
                 lines.append(f"{body_pad}    if self.{a} is None:")

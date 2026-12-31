@@ -14,7 +14,7 @@ First-class anonymous functions with the same body forms as named
 functions: a single expression after `:` or a brace-delimited expression
 block.
 
-```mylang
+```mer
 let add_one = fn x: x + 1
 print(add_one(41))
 

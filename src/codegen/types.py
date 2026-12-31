@@ -137,7 +137,7 @@ def format_type(t: TypeExpr) -> str:
     if isinstance(t, ModuleType):
         return "module"
     if isinstance(t, ExternalType):
-        # unqualified names are not in mylang scope (`use "pyray"` gives
+        # unqualified names are not in mer scope (`use "pyray"` gives
         # `pyray.Vector2`, not bare `Vector2`), so render the full path
         return f"{t.module}.{t.name}"
     if isinstance(t, ListType):

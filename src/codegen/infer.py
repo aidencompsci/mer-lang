@@ -164,7 +164,7 @@ _PYTHON_MAP_NAMES = {
 def _python_annotation_to_type(module: str, annotation: str) -> TypeExpr:
     """Convert an external Python annotation's source text into a
     TypeExpr. Unknown/unsupported annotations become UNKNOWN — the same
-    partial-by-design stance as the mylang annotation bridge."""
+    partial-by-design stance as the mer annotation bridge."""
     try:
         node = ast.parse(annotation, mode="eval").body
     except (SyntaxError, ValueError):
@@ -227,7 +227,7 @@ def _python_type_node(module: str, node: ast.AST) -> TypeExpr:
         if base is None:
             return UNKNOWN
         # external generic class (`Foo[int]`): keep the class name, ignore
-        # type arguments in v1 (same as mylang generic definitions)
+        # type arguments in v1 (same as mer generic definitions)
         return _plain_python_type(module, base)
     return UNKNOWN
 
@@ -915,7 +915,7 @@ def _chain_walk(acc: _Acc, chain, recv_node, recv_t: TypeExpr) -> TypeExpr:
 
 
 def _method_symbol(acc: _Acc, recv_t: TypeExpr, name: str) -> Symbol | None:
-    """Find the method-marked mylang fn attached to `recv_t` with `name`.
+    """Find the method-marked mer fn attached to `recv_t` with `name`.
     Receiver-based, so it still works when the method's source name is
     shadowed in module scope by an import/type (`use "random"` plus a
     `Box.random` method) or shared by methods on two types."""

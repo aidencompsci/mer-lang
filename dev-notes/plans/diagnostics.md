@@ -66,14 +66,14 @@ special-casing — the placeholder contract covers it.
 `server.py` owns the translation to `lsp.Diagnostic`: range from the
 span (already 0-based — `_location` maps span→`lsp.Range` verbatim;
 diagnostics reuse exactly that mapping), `severity=Error`,
-`source="mylang"`, no `code` (the message set is small and
+`source="mer"`, no `code` (the message set is small and
 human-readable; codes are future decoration).
 
 ### The flag
 
-Configuration shape: section `"mylang"`, key `diagnostics` (bool),
+Configuration shape: section `"mer"`, key `diagnostics` (bool),
 default **off** — e.g. in the client's settings,
-`{"mylang": {"diagnostics": true}}`.
+`{"mer": {"diagnostics": true}}`.
 
 Read points, both going through the same helper:
 
@@ -178,10 +178,10 @@ Settled for v1, revisitable — house convention.
 | # | Question | Decision |
 |---|----------|-------------------|
 | 1 | On by default? | **No.** Corpus audit: 3 real errors, all in the deliberate torture file 017 — the flag is UX, not noise suppression (type-inference #6 stands) |
-| 2 | Config shape | Section `"mylang"`, key `diagnostics` (bool); read via `workspace/configuration` — **async await** (`workspace_configuration_async`), lazily at first `didOpen`, reread on `didChangeConfiguration` (sync `Future.result()` would deadlock on the event loop); every failure mode → off |
+| 2 | Config shape | Section `"mer"`, key `diagnostics` (bool); read via `workspace/configuration` — **async await** (`workspace_configuration_async`), lazily at first `didOpen`, reread on `didChangeConfiguration` (sync `Future.result()` would deadlock on the event loop); every failure mode → off |
 | 3 | Push or pull? | Push (`publishDiagnostics`) only; pull (`textDocument/diagnostic`) is out of scope for v1 |
 | 4 | When off, publish empty? | Never on open/change (nothing to clear); **empty publish on flip-off and full publish on flip-on** — clients keep the last set otherwise |
-| 5 | Diagnostic shape | `severity=Error`, `source="mylang"`, no `code`; message = the recorded string, verbatim |
+| 5 | Diagnostic shape | `severity=Error`, `source="mer"`, no `code`; message = the recorded string, verbatim |
 | 6 | Parse failures | No diagnostics — the empty document has empty `type_errors`; syntax diagnostics are a different (unplanned) feature |
 | 7 | Which errors? | All of `type_errors`, unfiltered — the audit found no false positives to warrant a suppression list; add filtering only if a real one appears |
 | 8 | Tests | Extend the LSP suite + the smoke; no new make target, no new dependencies, no corpus/golden churn |

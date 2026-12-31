@@ -125,7 +125,7 @@ class String(str, Regex):
         return r"""/"[^"]*"|'[^']*'/"""
 
     def emit_code(self, ctx: EmitContext) -> str:
-        # source strings are mylang-quoted already and the quotes are what
+        # source strings are mer-quoted already and the quotes are what
         # Python wants; both quote styles are valid Python
         return str(self)
 

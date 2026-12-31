@@ -255,7 +255,7 @@ call: `a %% b` → `__mylang_irem(a, b)`.
 
 ### Emission mapping per construct
 
-| mylang | Python |
+| mer | Python |
 |---|---|
 | `Start` | PREAMBLE + definitions in source order |
 | `FunctionDefinition` | `def name(args):` + body |
@@ -276,7 +276,7 @@ call: `a %% b` → `__mylang_irem(a, b)`.
 | `LambdaExpression` | hoisted nested `def __mylang_lambda_N(params):` just before the use site, emitting the function-object name (not a call); bare params are comma-separated and untyped in v1, body forms shared with named functions (see [lambdas.md](lambdas.md)) |
 
 **Block-as-expression is the hardest single mapping** and the main thing to
-prototype first: mylang bodies are `{ a; b; c }` expressions; Python has no
+prototype first: mer bodies are `{ a; b; c }` expressions; Python has no
 statement-block-as-expression. **Settled: hoisting, always.** When a block is
 needed in expression position, emit a named function just before the use site
 and call it in that position:

@@ -7,7 +7,7 @@ the empty document and empty answers, never raise (decision #3).
 
 Diagnostics (TI-5): the inference pass's `type_errors`, published as
 `textDocument/publishDiagnostics` **only when the client opts in** via
-`workspace/configuration` — section `"mylang"`, key `diagnostics` (bool),
+`workspace/configuration` — section `"mer"`, key `diagnostics` (bool),
 off by default (diagnostics.md decision #1/#2). The flag is read lazily at
 the first didOpen and reread on `workspace/didChangeConfiguration`; every
 failure mode (timeout, missing key, non-bool) means off — the server never
@@ -43,7 +43,7 @@ STORE = DocumentStore()
 # Full sync (not pygls' Incremental default): the client must send whole
 # text per change — the change handler below reads it as the full document
 server = LanguageServer(
-    "mylang-lsp", "0.1.0",
+    "mer-lsp", "0.1.0",
     text_document_sync_kind=lsp.TextDocumentSyncKind.Full,
 )
 
@@ -66,7 +66,7 @@ async def _read_diagnostics_flag(ls: LanguageServer) -> bool:
     try:
         result = await asyncio.wait_for(
             ls.workspace_configuration_async(
-                lsp.ConfigurationParams([lsp.ConfigurationItem(section="mylang")])
+                lsp.ConfigurationParams([lsp.ConfigurationItem(section="mer")])
             ),
             timeout=5.0,
         )
@@ -78,7 +78,7 @@ async def _read_diagnostics_flag(ls: LanguageServer) -> bool:
 
 def _diagnostics_for(doc) -> list[lsp.Diagnostic]:
     """The document's current recorded type errors, as wire Diagnostics
-    (severity Error, source "mylang" — diagnostics.md decision #5)."""
+    (severity Error, source "mer" — diagnostics.md decision #5)."""
     return [
         lsp.Diagnostic(
             range=lsp.Range(
@@ -87,7 +87,7 @@ def _diagnostics_for(doc) -> list[lsp.Diagnostic]:
             ),
             message=message,
             severity=lsp.DiagnosticSeverity.Error,
-            source="mylang",
+            source="mer",
         )
         for span, message in (type_diagnostics(doc) if doc else [])
     ]
