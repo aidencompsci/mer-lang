@@ -25,6 +25,7 @@ from src.codegen.context import ResolvedModule, Scope, Symbol, SymbolKind
 from src.codegen.infer import TypedModule
 from src.codegen.types import (
     UNKNOWN,
+    ExternalType,
     FuncType,
     ModuleType,
     Primitive,
@@ -34,7 +35,12 @@ from src.codegen.types import (
     format_type,
 )
 from src.lsp.documents import Document, build_document
-from src.lsp.modules import module_member, module_members
+from src.lsp.modules import (
+    module_class_member,
+    module_class_members,
+    module_member,
+    module_members,
+)
 from src.positions import Position, PositionMap, Span
 
 NAME_CLASSES = (Ident, FcallIdent, StructInitIdent)
@@ -166,6 +172,14 @@ def _member_hover_markup(doc: Document, node) -> str | None:
     name = str(node)
     if isinstance(recv_t, ModuleType):
         member = module_member(recv_t.module, name)
+        if member is None:
+            return None
+        markup = _fence(member.label)
+        if member.doc:
+            markup += f"\n\n{member.doc}"
+        return markup
+    if isinstance(recv_t, ExternalType):
+        member = module_class_member(recv_t.module, recv_t.name, name)
         if member is None:
             return None
         markup = _fence(member.label)
@@ -373,6 +387,8 @@ def _members_of(doc: Document, t: TypeExpr) -> list[str]:
         return _free_methods_of(doc, t)
     if isinstance(t, ModuleType):
         return list(module_members(t.module))
+    if isinstance(t, ExternalType):
+        return [member.name for member in module_class_members(t.module, t.name)]
     return []
 
 

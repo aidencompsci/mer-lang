@@ -83,6 +83,23 @@ CASES = [
     ("", "let b = true", "b", "bool"),
     ("", "let xs = list[1, 2, 3]", "xs", "[int]"),
     ("", "let m = map{a: 1}", "m", "map{?: int}"),
+    # external Python module calls/properties resolve through the installed stub
+    (
+        'use "pyray"',
+        "let mouse = pyray.get_mouse_position()",
+        "mouse",
+        "Vector2",
+    ),
+    (
+        'use "pyray"',
+        "let c = pyray.Color(255, 0, 0, 255)",
+        "c",
+        "Color",
+    ),
+    ('use "pyray"', "let col = pyray.RAYWHITE", "col", "Color"),
+    ('use "pyray"', "let x = pyray.get_mouse_position().x", "x", "float"),
+    ('use "pyray"', "let v = pyray.Vector2(1.0, 2.0)", "v", "Vector2"),
+    ('use "math"', "let p = math.pi", "p", "float"),
 ]
 
 

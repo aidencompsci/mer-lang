@@ -24,8 +24,10 @@ corpus freely uses undefined names and annotation-less functions; a walk
 that crashed on either would light up every example file.
 """
 
+import ast
 from dataclasses import dataclass, field
 from collections.abc import Mapping
+from functools import cache
 
 from src.ast_models import (
     DotChainCallContinuation,
@@ -69,10 +71,15 @@ from src.ast_models import (
 )
 from src.ast_primitives import Bool, FcallIdent, Float, Ident, Int, String, StructInitIdent
 from src.codegen.context import ResolvedModule, Scope, Symbol, SymbolKind
+from src.codegen.external_modules import (
+    ModuleMember,
+    module_class_member,
+    module_member,
+)
 from src.codegen.types import (
     PRIMITIVES,
     UNKNOWN,
-    Unknown,
+    ExternalType,
     FuncType,
     ListType,
     MapType,
@@ -83,11 +90,257 @@ from src.codegen.types import (
     TupleType,
     TypeExpr,
     TypeRef,
+    Unknown,
     join,
 )
 
 COMPARISON_OPS = {"==", "!=", "<", "<=", ">", ">="}
 TYPE_KINDS = (SymbolKind.TYPE, SymbolKind.TYPE_TAG, SymbolKind.TYPE_ALIAS)
+
+_PYTHON_PRIMITIVES = {
+    "int": Primitive("int"),
+    "float": Primitive("float"),
+    "str": Primitive("string"),
+    "string": Primitive("string"),
+    "bool": Primitive("bool"),
+}
+_PYTHON_UNKNOWN_NAMES = {
+    "None",
+    "Any",
+    "object",
+    "bytes",
+    "bytearray",
+    "memoryview",
+    "NoReturn",
+    "Never",
+    "Optional",
+    "Union",
+    "Literal",
+    "Callable",
+    "Type",
+    "TypeVar",
+}
+_PYTHON_SEQUENCE_NAMES = {
+    "list",
+    "List",
+    "Sequence",
+    "Iterable",
+    "Collection",
+    "MutableSequence",
+    "Reversible",
+    "Deque",
+    "deque",
+}
+_PYTHON_SET_NAMES = {
+    "set",
+    "Set",
+    "frozenset",
+    "FrozenSet",
+    "AbstractSet",
+    "MutableSet",
+}
+_PYTHON_MAP_NAMES = {
+    "dict",
+    "Dict",
+    "Mapping",
+    "MutableMapping",
+    "DefaultDict",
+    "defaultdict",
+    "OrderedDict",
+}
+
+
+@cache
+def _python_annotation_to_type(module: str, annotation: str) -> TypeExpr:
+    """Convert an external Python annotation's source text into a
+    TypeExpr. Unknown/unsupported annotations become UNKNOWN — the same
+    partial-by-design stance as the mylang annotation bridge."""
+    try:
+        node = ast.parse(annotation, mode="eval").body
+    except (SyntaxError, ValueError):
+        return UNKNOWN
+    return _python_type_node(module, node)
+
+
+def _python_type_node(module: str, node: ast.AST) -> TypeExpr:
+    if isinstance(node, ast.Name):
+        return _plain_python_type(module, node.id)
+    if isinstance(node, ast.Attribute):
+        return _plain_python_type(module, node.attr)
+    if isinstance(node, ast.Constant):
+        if node.value is None or node.value is Ellipsis:
+            return UNKNOWN
+        if isinstance(node.value, str):
+            return _python_annotation_to_type(module, node.value)
+        return UNKNOWN
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+        return _python_union_to_type(module, [node.left, node.right])
+    if isinstance(node, ast.Subscript):
+        base = _annotation_base_name(node.value)
+        args = _subscript_args(node.slice)
+        if base in _PYTHON_SEQUENCE_NAMES:
+            return (
+                ListType(_python_type_node(module, args[0]))
+                if args
+                else ListType(UNKNOWN)
+            )
+        if base in _PYTHON_SET_NAMES:
+            return (
+                SetType(_python_type_node(module, args[0]))
+                if args
+                else SetType(UNKNOWN)
+            )
+        if base in _PYTHON_MAP_NAMES:
+            if len(args) == 2:
+                return MapType(
+                    _python_type_node(module, args[0]),
+                    _python_type_node(module, args[1]),
+                )
+            return MapType(UNKNOWN, UNKNOWN)
+        if base in ("tuple", "Tuple"):
+            return _python_tuple_type(module, node.slice, args)
+        if base == "Optional":
+            if len(args) == 1:
+                inner = _python_type_node(module, args[0])
+                return UNKNOWN if isinstance(inner, Unknown) else MaybeType(inner)
+            return UNKNOWN
+        if base == "Union":
+            return _python_union_to_type(module, args)
+        if base == "Literal":
+            return _python_literal_to_type(module, args)
+        if base in ("Annotated",):
+            return _python_type_node(module, args[0]) if args else UNKNOWN
+        if base in ("Final", "ClassVar", "Required", "NotRequired", "ReadOnly"):
+            return _python_type_node(module, args[0]) if args else UNKNOWN
+        if base == "Callable":
+            return _python_callable_type(module, args)
+        if base is None:
+            return UNKNOWN
+        # external generic class (`Foo[int]`): keep the class name, ignore
+        # type arguments in v1 (same as mylang generic definitions)
+        return _plain_python_type(module, base)
+    return UNKNOWN
+
+
+def _plain_python_type(module: str, name: str) -> TypeExpr:
+    if name in _PYTHON_PRIMITIVES:
+        return _PYTHON_PRIMITIVES[name]
+    if name in _PYTHON_UNKNOWN_NAMES:
+        return UNKNOWN
+    if name in _PYTHON_SEQUENCE_NAMES:
+        return ListType(UNKNOWN)
+    if name in _PYTHON_SET_NAMES:
+        return SetType(UNKNOWN)
+    if name in _PYTHON_MAP_NAMES:
+        return MapType(UNKNOWN, UNKNOWN)
+    if name in ("tuple", "Tuple"):
+        return TupleType(())
+    return ExternalType(module, name)
+
+
+def _annotation_base_name(node: ast.AST) -> str | None:
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        return node.attr
+    return None
+
+
+def _subscript_args(slice_node: ast.AST) -> list[ast.AST]:
+    if isinstance(slice_node, ast.Tuple):
+        return list(slice_node.elts)
+    return [slice_node]
+
+
+def _python_tuple_type(
+    module: str, slice_node: ast.AST, args: list[ast.AST]
+) -> TypeExpr:
+    if not args:
+        return TupleType(())
+    if any(
+        isinstance(a, ast.Constant) and a.value is Ellipsis for a in args
+    ):
+        rest = [
+            a
+            for a in args
+            if not (isinstance(a, ast.Constant) and a.value is Ellipsis)
+        ]
+        return (
+            ListType(_python_type_node(module, rest[0]))
+            if len(rest) == 1
+            else UNKNOWN
+        )
+    if not isinstance(slice_node, ast.Tuple):
+        return TupleType((_python_type_node(module, args[0]),))
+    return TupleType(tuple(_python_type_node(module, a) for a in args))
+
+
+def _python_union_to_type(module: str, nodes: list[ast.AST]) -> TypeExpr:
+    members: list[ast.AST] = []
+    saw_none = False
+
+    def collect(node: ast.AST) -> None:
+        nonlocal saw_none
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+            collect(node.left)
+            collect(node.right)
+        elif (isinstance(node, ast.Constant) and node.value is None) or (
+            isinstance(node, ast.Name) and node.id == "None"
+        ):
+            saw_none = True
+        else:
+            members.append(node)
+
+    for node in nodes:
+        collect(node)
+    types = [_python_type_node(module, node) for node in members]
+    if any(isinstance(t, Unknown) for t in types):
+        return UNKNOWN
+    if not types:
+        return UNKNOWN
+    if saw_none:
+        return MaybeType(types[0]) if len(types) == 1 else UNKNOWN
+    t = types[0]
+    for other in types[1:]:
+        t = join(t, other)
+    return t
+
+
+def _python_literal_to_type(module: str, nodes: list[ast.AST]) -> TypeExpr:
+    types: list[TypeExpr] = []
+    for node in nodes:
+        if not isinstance(node, ast.Constant):
+            continue
+        value = node.value
+        if isinstance(value, bool):
+            types.append(Primitive("bool"))
+        elif isinstance(value, int):
+            types.append(Primitive("int"))
+        elif isinstance(value, float):
+            types.append(Primitive("float"))
+        elif isinstance(value, str):
+            types.append(Primitive("string"))
+    if not types:
+        return UNKNOWN
+    t = types[0]
+    for other in types[1:]:
+        t = join(t, other)
+    return t
+
+
+def _python_callable_type(module: str, args: list[ast.AST]) -> TypeExpr:
+    if len(args) != 2:
+        return UNKNOWN
+    params_node, ret_node = args
+    ret = _python_type_node(module, ret_node)
+    if isinstance(params_node, ast.Constant) and params_node.value is Ellipsis:
+        return UNKNOWN
+    if not isinstance(params_node, (ast.List, ast.Tuple)):
+        return UNKNOWN
+    params = tuple(
+        _python_type_node(module, param) for param in params_node.elts
+    )
+    return FuncType(params, ret)
 
 
 @dataclass(frozen=True)
@@ -585,20 +838,66 @@ def _call_type_in_chain(acc: _Acc, call: FunctionCallExpression, recv_t: TypeExp
     for a in call.args.args:
         arg = a.arg
         _infer_expr(acc, arg.expr if isinstance(arg, FunctionCallNamedArg) else arg)
+    if isinstance(recv_t, ModuleType):
+        return _call_external_type(
+            recv_t.module, module_member(recv_t.module, str(call.name))
+        )
     # a call name that resolves to a module fn uses that fn's declared
     # signature — FREE-method sugar (fn(recv, args)) and INSTANCE/CLASS
     # method calls (recv.fn(args)) both bottom out in the fn's declared
-    # return. A name resolving to nothing is an external method call:
-    # Unknown in v1.
+    # return.
     sym = acc.reference(call.name)
     if sym is not None and isinstance(sym.type_, FuncType):
         return sym.type_.ret
+    if isinstance(recv_t, ExternalType):
+        return _call_external_type(
+            recv_t.module,
+            module_class_member(recv_t.module, recv_t.name, str(call.name)),
+        )
+    return UNKNOWN
+
+
+def _call_external_type(module: str, member: ModuleMember | None) -> TypeExpr:
+    """The result of calling an external module member: a function's
+    declared return annotation, or an instance of a class constructor."""
+    if member is None:
+        return UNKNOWN
+    if member.kind == "function":
+        if member.annotation is None:
+            return UNKNOWN
+        return _python_annotation_to_type(module, member.annotation)
+    if member.kind == "class":
+        return ExternalType(module, member.name)
+    if member.kind == "value" and member.annotation is not None:
+        t = _python_annotation_to_type(module, member.annotation)
+        return t.ret if isinstance(t, FuncType) else UNKNOWN
+    return UNKNOWN
+
+
+def _member_external_type(module: str, member: ModuleMember | None) -> TypeExpr:
+    """The type of reading an external member without calling it: a
+    constant/property annotation, or the class itself."""
+    if member is None:
+        return UNKNOWN
+    if member.kind == "class":
+        return ExternalType(module, member.name)
+    if member.kind == "value" and member.annotation is not None:
+        return _python_annotation_to_type(module, member.annotation)
     return UNKNOWN
 
 
 def _member_type(acc: _Acc, ident: Ident, recv_t: TypeExpr) -> TypeExpr:
-    """Type of `recv.field`: the receiver's definition's property with
-    that name, if any."""
+    """Type of `recv.field`: a module member's type, an external class
+    field's type, or the receiver definition's property type."""
+    if isinstance(recv_t, ModuleType):
+        return _member_external_type(
+            recv_t.module, module_member(recv_t.module, str(ident))
+        )
+    if isinstance(recv_t, ExternalType):
+        return _member_external_type(
+            recv_t.module,
+            module_class_member(recv_t.module, recv_t.name, str(ident)),
+        )
     if not isinstance(recv_t, TypeRef):
         return UNKNOWN
     fields = acc.field_types.get(id(recv_t.symbol))

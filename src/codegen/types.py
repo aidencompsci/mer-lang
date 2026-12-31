@@ -41,6 +41,15 @@ class ModuleType(TypeExpr):
 
 
 @dataclass(frozen=True)
+class ExternalType(TypeExpr):
+    """A class/type from an imported Python module. `module` is the
+    Python module path; `name` is the class's name (`Vector2`)."""
+
+    module: str
+    name: str
+
+
+@dataclass(frozen=True)
 class ListType(TypeExpr):
     elem: TypeExpr
 
@@ -98,6 +107,8 @@ def format_type(t: TypeExpr) -> str:
         return t.symbol.name
     if isinstance(t, ModuleType):
         return "module"
+    if isinstance(t, ExternalType):
+        return t.name
     if isinstance(t, ListType):
         return f"[{format_type(t.elem)}]"
     if isinstance(t, SetType):

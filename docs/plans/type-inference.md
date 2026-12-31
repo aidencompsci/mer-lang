@@ -86,6 +86,11 @@ class ModuleType(TypeExpr):
     module: str                       # dotted Python path (`use "pyray"` -> "pyray")
 
 @dataclass(frozen=True)
+class ExternalType(TypeExpr):
+    module: str                       # imported Python module path
+    name: str                         # class/type name (`Vector2`)
+
+@dataclass(frozen=True)
 class ListType(TypeExpr):  elem: TypeExpr
 class SetType(TypeExpr):   elem: TypeExpr
 class MapType(TypeExpr):   key: TypeExpr; value: TypeExpr
@@ -163,6 +168,7 @@ inferred).
 |---|---|
 | `Primitives` `10` / `1.5` / `"s"` / `true` | `Primitive(int / float / string / bool)` |
 | `Ident` / `FcallIdent` / `StructInitIdent` | referenced symbol's `type_` (functions → their `FuncType`); a `use` import binding (MODULE symbol) → `ModuleType(module path)` |
+| External module member call/property (`pyray.get_mouse_position()`, `pyray.RAYWHITE`) | metadata from `codegen/external_modules.py` (installed `.pyi`/`.py` or runtime fallback); Python annotations convert to `TypeExpr` (`int`/`float`/`str`/`bool`, containers, `Optional`/unions, external class names → `ExternalType(module, name)`); class constructors return `ExternalType`; unannotated/unsupported → `Unknown` |
 | `TypeInitializationExpression` `User{...}` | `TypeRef(User)`; variant init → `TypeRef(tag base)`; alias → its target if representable, else `Unknown` |
 | `FunctionCallExpression` `f(args)` | callee `FuncType.ret`; non-function callee / no signature → `Unknown` |
 | `VarDeclaration` `let x = e` | type of `e` binds to every bound ident's symbol; destructuring of a `TupleType` binds element-wise, otherwise each ident gets `Unknown` (never the whole-RHS type — `let a, b = pair` must not claim both are the pair) |
@@ -176,7 +182,7 @@ inferred).
 | `IfExpression` | branches agree → that type; differ, or `else` missing → `Unknown` (decision #4: no union joins in v1) |
 | `ForExpression` | `MaybeType(body type)` — matches settled codegen decision: the loop's value is the last body value, `T \| None` when it never runs |
 | `MatchExpression` | `join` of case body types (same rule as `if`) |
-| Dot chains: `recv.f` | receiver type via `expr_types` of the chain start, then `f` looked up in the receiver's definition: `TypeDefinition` property → its annotation type; method (INSTANCE/CLASS binding) → its `FuncType.ret`; FREE-method sugar `recv.f(args)` → the FREE fn's `FuncType.ret`. Unresolvable receiver or member → `Unknown` |
+| Dot chains: `recv.f` | receiver type via `expr_types` of the chain start, then `f` looked up in the receiver's definition: `TypeDefinition` property → its annotation type; method (INSTANCE/CLASS binding) → its `FuncType.ret`; FREE-method sugar `recv.f(args)` → the FREE fn's `FuncType.ret`. `ModuleType` receivers resolve module members, and `ExternalType` receivers resolve external class fields/methods via the same module metadata. Unresolvable receiver or member → `Unknown` |
 
 `join(a, b)` = `a` if `a == b` else `Unknown`.
 
@@ -252,9 +258,11 @@ and therefore no goldens.
 
 ```
 src/codegen/
-  types.py        # TypeExpr model (imports context.py only)
-  infer.py        # infer(Start, ResolvedModule) -> TypedModule
-                  # + annotation_to_type, join
+  types.py           # TypeExpr model (imports context.py only)
+  infer.py           # infer(Start, ResolvedModule) -> TypedModule
+                     # + annotation_to_type, join
+  external_modules.py # installed Python module member metadata for
+                     # module/class typing, completion, and hover
 tests/
   infer_all_examples.py
 ```

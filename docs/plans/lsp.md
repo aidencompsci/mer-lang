@@ -20,8 +20,9 @@ A language server over `parse → correlate → resolve → infer`, answering:
   member's signature/type (`init_window(width: int, height: int, title: str) -> None`,
   `RAYWHITE: Color`); on any expression → its inferred type
 - **member completion** after `.` → the receiver type's fields + methods,
-  the FREE methods for a primitive receiver, or the public members of an
-  imported Python module (`use "pyray"` → `pyray.`)
+  the FREE methods for a primitive receiver, the public members of an
+  imported Python module (`use "pyray"` → `pyray.`), or an external class's
+  fields/methods (`mouse.` after `pyray.get_mouse_position()`)
 - **go-to-definition** on a name → the source location of its defining
   symbol
 - **find references** on a name → every source location that resolves to
@@ -241,8 +242,8 @@ identifier-list completion stays deferred).
 
 | feature | reads | notes |
 |---|---|---|
-| hover | `references` *or* `definitions` → `symbol.type_` (kind as fallback); dot-chain member → `field_types` (local) or `modules.module_member` (external signature/type/doc); else `expr_types[id(node)]` | `format_type`; `Unknown` renders as kind-only / no hover |
-| member completion | repaired prefix-parse; receiver = innermost typed expr ending at the `.` → `typed.field_types` + `resolved.methods` (`INSTANCE` + `CLASS`; FREE only for primitive receivers) | `TypeRef` → definition's fields + methods; `Primitive` → FREE methods named for that primitive; `ModuleType` → the module's public names (`modules.py`: `.pyi` stub/source AST on `sys.path`, cached; runtime `dir()` only for builtin/frozen/extension modules, output captured); anything else → `[]` |
+| hover | `references` *or* `definitions` → `symbol.type_` (kind as fallback); dot-chain member → `field_types` (local), `modules.module_member` (external module signature/type/doc), or `modules.module_class_member` (external class field/method); else `expr_types[id(node)]` | `format_type`; `Unknown` renders as kind-only / no hover |
+| member completion | repaired prefix-parse; receiver = innermost typed expr ending at the `.` → `typed.field_types` + `resolved.methods` (`INSTANCE` + `CLASS`; FREE only for primitive receivers) | `TypeRef` → definition's fields + methods; `Primitive` → FREE methods named for that primitive; `ModuleType` → the module's public names (`codegen/external_modules.py`: `.pyi` stub/source AST on `sys.path`, cached; runtime `dir()` only for builtin/frozen/extension modules, output captured); `ExternalType` → external class fields/methods; anything else → `[]` |
 | go-to-definition | `symbol_at` → its `Symbol` → `Symbol.node`'s span | works from definition sites too (both maps consulted) |
 | references | every name node whose `symbol_at` result `is` the symbol | definition site included (LSP convention) |
 
@@ -266,7 +267,7 @@ src/
     documents.py          # Document, build_document, DocumentStore
     queries.py            # node_at, symbol_at, hover_markup,
                           # definition_location, references_of, member_completions
-    modules.py            # external Python module members for `pyray.`
+    modules.py            # re-exports codegen.external_modules for LSP
     server.py             # LanguageServer + @feature handlers, stdio entry
 tests/
   positions_test.py       # the L-1 checkpoint suite
@@ -364,7 +365,7 @@ same as every prior milestone.
 | 5 | Diagnostics | Not wired here — TI-5, behind a `workspace/configuration` flag, unchanged from the type-inference plan |
 | 6 | Hover markup | Markdown fence (` ```mylang `), source text + type |
 | 7 | Tests | Two new suites, zero corpus/golden churn, zero new test dependencies |
-| 8 | External-module member completion | `ModuleType` (infer) + static `.pyi`/`.py` AST lookup via `modules.py`, cached; no module execution when a readable file exists. Builtin/frozen/extension fallback imports with stdout/stderr captured; failures yield `[]` |
+| 8 | External-module member completion | `ModuleType` + `ExternalType` (infer) with metadata from `codegen/external_modules.py`: static `.pyi`/`.py` AST lookup, cached; no module execution when a readable file exists. Builtin/frozen/extension fallback imports with stdout/stderr captured; failures yield `[]` |
 
 These follow the register conventions of the two parent plans: settled
 for v1, revisitable — #2 and #3 especially are expected to change if

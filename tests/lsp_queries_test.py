@@ -96,6 +96,8 @@ fn probe() {
   rl.init_window(800, 600, "x")
   math.floor(1.5)
   math.pi
+  let mouse = pyray.get_mouse_position()
+  mouse.x
   let user = User{age: 10}
   user.age
 }
@@ -143,6 +145,18 @@ fn probe() {
     check(
         "hover math.pi shows runtime type",
         "pi: float" in (hover_markup(hdoc, member_position(HOVER, "math.pi")) or ""),
+    )
+    check(
+        "hover external call result (mouse: Vector2)",
+        "mouse: Vector2"
+        in (hover_markup(hdoc, token_position(HOVER, "mouse.x")) or ""),
+    )
+    check(
+        "hover external class field (x: float)",
+        "x: float"
+        in (
+            hover_markup(hdoc, token_position(HOVER, "mouse.x", offset=6)) or ""
+        ),
     )
     check(
         "hover user.age shows field type",
@@ -235,6 +249,19 @@ fn probe() {
     check(
         "missing module completion -> []",
         module_completions('use "no_such_module_mylang"', "no_such_module_mylang") == [],
+    )
+    external_instance = """use "pyray"
+fn probe() {
+  let mouse = pyray.get_mouse_position()
+  mouse.
+}
+"""
+    etdoc = build_document(URI, external_instance)
+    etlines = external_instance.split("\n")
+    edot = etlines[3].index(".") + 1
+    check(
+        "mouse. completes Vector2 fields",
+        member_completions(etdoc, Position(3, edot)) == ["x", "y"],
     )
 
     # --- diagnostics (TI-5 query core) ---------------------------------------
