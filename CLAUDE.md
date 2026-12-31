@@ -21,6 +21,10 @@ All commands run via `uv` with `PYTHONPATH=.` (see the Makefile); no separate in
 
 The test suite is just `tests/parse_all_examples.py` iterating over `tests/examples/`. There is no per-test runner.
 
+## Git
+
+`origin` is `git@github.com:aidencompsci/mer-lang.git`. Pushing directly to `main` is allowed once all tests pass — no need to ask first. Don't add `Co-Authored-By` or Claude/T3 Code attribution trailers to commits.
+
 ## Architecture
 
 The core flow: **dataclass definitions → reflected into a Lark grammar → LALR parse → transformed back into the same dataclasses.**
