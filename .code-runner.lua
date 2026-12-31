@@ -1,1 +1,0 @@
-return "make test-grammar"
