@@ -134,6 +134,30 @@ CASES = [
     ("", "let f = fn x: x", "x", "?"),
     ("", "let sum = fn a, b: a + b", "sum", "fn(?, ?) ?"),
     ("", "let f = fn x { let y = 42\n y }", "f", "fn(?) int"),
+    # Python builtins are modeled in module scope: generic/variadic results
+    # are computed from argument types rather than a fixed FuncType
+    ("", "let n = len(list[1, 2, 3])", "n", "int"),
+    ("", "let low = min(1.5, 2.0)", "low", "float"),
+    ("", "let low2 = min(1, 2, 3)", "low2", "int"),
+    ("", "let high = max(list[1, 2, 3])", "high", "int"),
+    ("", "let n = int(2.9)", "n", "int"),
+    ("", "let x = float(2)", "x", "float"),
+    ("", "let s = str(42)", "s", "string"),
+    ("", "let b = bool(1)", "b", "bool"),
+    ("", "let total = sum(list[1.5, 2.5])", "total", "float"),
+    ("", "let total2 = sum(list[1, 2, 3])", "total2", "int"),
+    ("", "let xs = sorted(list[3, 1, 2])", "xs", "[int]"),
+    ("", "let ys = list(range(3))", "ys", "[int]"),
+    ("", "let r = range(0, 3)", "r", "iterable<int>"),
+    ("", "for range(0, 10) let i { }", "i", "int"),
+    ("", 'for enumerate(list["a", "b"]) let i, s { let last = s }', "s", "string"),
+    (
+        'use "random"\ntype Box { color: int }\n'
+        "fn random(type: Box, color: int): Box{color: color}",
+        "let b = Box.random(1)",
+        "b",
+        "Box",
+    ),  # method lookup by receiver, despite the import sharing its name
 ]
 
 

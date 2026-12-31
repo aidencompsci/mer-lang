@@ -66,6 +66,15 @@ class MapType(TypeExpr):
 
 
 @dataclass(frozen=True)
+class IterableType(TypeExpr):
+    """A sequence-like iterable whose exact container is not modeled (for
+    example Python's `range`, `enumerate`, `zip`, or `reversed`). `elem`
+    is what a `for` loop binds."""
+
+    elem: TypeExpr
+
+
+@dataclass(frozen=True)
 class TupleType(TypeExpr):
     elems: tuple[TypeExpr, ...]
 
@@ -96,6 +105,26 @@ def join(a: TypeExpr, b: TypeExpr) -> TypeExpr:
     return a if a == b else UNKNOWN
 
 
+def iterable_elem(t: TypeExpr) -> TypeExpr:
+    """The element type yielded by iterating `t`, or Unknown when `t` is
+    not a known iterable. Strings iterate as one-character strings; maps
+    iterate their keys. Empty tuple has no element type to report."""
+    if isinstance(t, (ListType, SetType, IterableType)):
+        return t.elem
+    if isinstance(t, MapType):
+        return t.key
+    if isinstance(t, TupleType):
+        if not t.elems:
+            return UNKNOWN
+        out = t.elems[0]
+        for other in t.elems[1:]:
+            out = join(out, other)
+        return out
+    if isinstance(t, Primitive) and t.name == "string":
+        return t
+    return UNKNOWN
+
+
 def format_type(t: TypeExpr) -> str:
     """Render for hover/diagnostics. Unknown renders as `?` — never as a
     lie about what the pass knows."""
@@ -117,6 +146,8 @@ def format_type(t: TypeExpr) -> str:
         return f"{{{format_type(t.elem)}}}"
     if isinstance(t, MapType):
         return f"map{{{format_type(t.key)}: {format_type(t.value)}}}"
+    if isinstance(t, IterableType):
+        return f"iterable<{format_type(t.elem)}>"
     if isinstance(t, TupleType):
         return f"({', '.join(format_type(e) for e in t.elems)})"
     if isinstance(t, FuncType):

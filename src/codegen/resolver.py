@@ -49,6 +49,7 @@ from src.codegen.context import (
     Symbol,
     SymbolKind,
 )
+from src.codegen.builtins import BUILTIN_NAMES
 from src.codegen.external_modules import module_member
 
 RESERVED_PREFIX = "__mylang_"
@@ -100,6 +101,16 @@ def _walk_type_definition_ish(acc: _Acc, node, scope: Scope) -> None:
         _walk_type_annotation(acc, value, scope)
 
 
+def _is_method_shaped(item: FunctionDefinition) -> bool:
+    """Matches the method-attachment convention (`self: T` / `type: T`)."""
+    if not (args := list(item.args.args)):
+        return False
+    first = args[0]
+    return first.name in ("self", "type") and isinstance(
+        first.type.annot, (RawTypeAnnotation, QualifiedTypeAnnotation)
+    )
+
+
 def resolve(module) -> ResolvedModule:
     acc = _Acc()
     acc.scopes[id(acc.module)] = acc.module
@@ -107,7 +118,32 @@ def resolve(module) -> ResolvedModule:
     # --- module scope population (definitions) ---
     for item in module.start:
         if isinstance(item, FunctionDefinition):
-            acc.bind(item.name, SymbolKind.FUNCTION, acc.module, defining=item)
+            existing = acc.module.symbols.get(str(item.name))
+            if (
+                existing is not None
+                and existing.kind
+                in (
+                    SymbolKind.MODULE,
+                    SymbolKind.TYPE,
+                    SymbolKind.TYPE_TAG,
+                    SymbolKind.TYPE_ALIAS,
+                )
+                and _is_method_shaped(item)
+            ):
+                # a method lives on its receiver's class (or is renamed as
+                # FREE sugar), never in module scope under its source name;
+                # keep the existing module/import/type binding visible and
+                # only record the method's own symbol for attachment
+                sym = Symbol(
+                    name=str(item.name),
+                    kind=SymbolKind.FUNCTION,
+                    scope=acc.module,
+                    node=item.name,
+                    py_name=str(item.name),
+                )
+                acc.definitions[id(item.name)] = sym
+            else:
+                acc.bind(item.name, SymbolKind.FUNCTION, acc.module, defining=item)
         elif isinstance(item, (TypeDefinition, TypeDefinitionTag, TypeDefinitionAlias)):
             kind = {
                 TypeDefinition: SymbolKind.TYPE,
@@ -170,7 +206,11 @@ def resolve(module) -> ResolvedModule:
             type_sym = None
         else:
             continue
-        fn_sym = acc.module.lookup(str(item.name))
+        fn_sym = acc.definitions.get(id(item.name)) or acc.module.lookup(
+            str(item.name)
+        )
+        if fn_sym is None:
+            continue
         if type_sym is not None:
             # base case: receiver type defined in this module -> real method
             kind = ReceiverKind.INSTANCE if str(first.name) == "self" else ReceiverKind.CLASS
@@ -193,6 +233,20 @@ def resolve(module) -> ResolvedModule:
         # without this the def would emit the source name and the renamed
         # call sites would reference a function that doesn't exist
         acc.references[id(item.name)] = fn_sym
+
+    # --- Python builtins: bound in module scope as a fallback, never
+    # overriding a user definition or `use` import of the same name ---
+    for name in sorted(BUILTIN_NAMES):
+        if name not in acc.module.symbols:
+            acc.module.declare(
+                Symbol(
+                    name=name,
+                    kind=SymbolKind.BUILTIN,
+                    scope=acc.module,
+                    node=None,
+                    py_name=name,
+                )
+            )
 
     for name, sym in list(acc.module.symbols.items()):
         if name.startswith(RESERVED_PREFIX):
@@ -446,7 +500,7 @@ def _walk_chain_item(acc: _Acc, chain_item, scope: Scope) -> None:
     item = chain_item.item
     call = item if isinstance(item, FunctionCallExpression) else getattr(item, "call", None)
     if isinstance(call, FunctionCallExpression):
-        if (sym := scope.lookup(str(call.name))) is not None:
+        if (sym := scope.lookup(str(call.name))) is not None and sym.method is not None:
             acc.references[id(call.name)] = sym
         for arg in call.args.args:
             _walk_any(acc, arg, scope)

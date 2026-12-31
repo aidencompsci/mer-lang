@@ -17,6 +17,7 @@ class SymbolKind(Enum):
     TYPE_ALIAS = "type_alias"
     LOCAL = "local"
     MODULE = "module"
+    BUILTIN = "builtin"
 
 
 @dataclass
@@ -24,7 +25,7 @@ class Symbol:
     name: str          # source-level name
     kind: SymbolKind
     scope: "Scope"
-    node: Ast          # the defining node
+    node: Ast | None    # the defining node; None for synthetic builtins
     py_name: str       # emitted (mangled) name
     # set by the resolver on a function whose first arg is `self: T` /
     # `type: T` (see MethodBinding); None on every other symbol

@@ -22,6 +22,7 @@ from src.ast_models import (
     LambdaExpression,
     ParenExpression,
     TypeDefinition,
+    UseStatement,
     VarDeclaration,
 )
 from src.ast_primitives import FcallIdent, Ident, StructInitIdent
@@ -148,8 +149,20 @@ def hover_markup(doc: Document, pos: Position) -> str | None:
     node = node_at(doc, pos)
     if node is None:
         return None
+    if (markup := _use_path_hover_markup(doc, node)) is not None:
+        return markup
     if isinstance(node, NAME_CLASSES):
         if (sym := _symbol_for(doc, node)) is not None:
+            if sym.kind is SymbolKind.BUILTIN:
+                # primitive annotation spellings (`age: int`) carry an
+                # inferred Primitive type on the name node itself; prefer it
+                # over the Python builtin's class doc, then fall back to the
+                # builtin signature/doc in value/callee position
+                t = doc.typed.expr_types.get(id(node))
+                if t is not None and not isinstance(t, Unknown):
+                    return _fence(format_type(t))
+                if (markup := _builtin_hover_markup(str(node))) is not None:
+                    return markup
             body = (
                 f"{node}: {format_type(sym.type_)}"
                 if sym.type_ is not None
@@ -164,6 +177,29 @@ def hover_markup(doc: Document, pos: Position) -> str | None:
     if t is not None and not isinstance(t, Unknown):
         return _fence(format_type(t))
     return None
+
+
+def _use_path_hover_markup(doc: Document, node) -> str | None:
+    """Hover on the path string of a `use` statement (`use "random"`):
+    the string is not a name node and has no symbol, so recognize it
+    directly as the imported module."""
+    if doc.module is None:
+        return None
+    for item in doc.module.start:
+        if isinstance(item, UseStatement) and (item is node or item.path is node):
+            module, _name = item.module_and_name()
+            return _fence(f"{module}: module")
+    return None
+
+
+def _builtin_hover_markup(name: str) -> str | None:
+    member = module_member("builtins", name)
+    if member is None:
+        return _fence(f"{name}: builtin")
+    markup = _fence(member.label)
+    if member.doc:
+        markup += f"\n\n{member.doc}"
+    return markup
 
 
 def _member_hover_markup(doc: Document, node) -> str | None:
@@ -183,6 +219,9 @@ def _member_hover_markup(doc: Document, node) -> str | None:
             markup += f"\n\n{member.doc}"
         return markup
     if isinstance(recv_t, ExternalType):
+        method = _method_symbol_for(doc, recv_t, name)
+        if method is not None and method.type_ is not None:
+            return _fence(f"{name}: {format_type(method.type_)}")
         member = module_class_member(recv_t.module, recv_t.name, name)
         if member is None:
             return None
@@ -190,10 +229,43 @@ def _member_hover_markup(doc: Document, node) -> str | None:
         if member.doc:
             markup += f"\n\n{member.doc}"
         return markup
+    if isinstance(recv_t, Primitive):
+        method = _method_symbol_for(doc, recv_t, name)
+        if method is not None and method.type_ is not None:
+            return _fence(f"{name}: {format_type(method.type_)}")
+        return None
     if isinstance(recv_t, TypeRef) and recv_t.symbol.kind in TYPE_KINDS:
         fields = doc.typed.field_types.get(id(recv_t.symbol))
         if fields is not None and (t := fields.get(name)) is not None:
             return _fence(f"{name}: {format_type(t)}")
+        method = _method_symbol_for(doc, recv_t, name)
+        if method is not None and method.type_ is not None:
+            return _fence(f"{name}: {format_type(method.type_)}")
+    return None
+
+
+def _method_symbol_for(doc: Document, recv_t: TypeExpr, name: str) -> Symbol | None:
+    from src.codegen.context import ReceiverKind
+
+    for fn_sym in doc.resolved.methods.values():
+        binding = fn_sym.method
+        if binding is None or str(fn_sym.name) != name:
+            continue
+        if isinstance(recv_t, TypeRef):
+            if (
+                binding.type_sym is recv_t.symbol
+                and binding.kind in (ReceiverKind.INSTANCE, ReceiverKind.CLASS)
+            ):
+                return fn_sym
+        elif isinstance(recv_t, Primitive):
+            if binding.kind is ReceiverKind.FREE and binding.type_name == recv_t.name:
+                return fn_sym
+        elif isinstance(recv_t, ExternalType):
+            if (
+                binding.kind is ReceiverKind.FREE
+                and binding.type_name == f"{recv_t.module}.{recv_t.name}"
+            ):
+                return fn_sym
     return None
 
 
@@ -530,6 +602,10 @@ def _hint_for(
     `FuncType`, labeled with the definition's parameter *names*
     (`format_type` alone drops them)."""
     sym = doc.resolved.references.get(id(call.name))
+    if sym is None or not isinstance(sym.type_, FuncType):
+        recv = _chain_receiver_at(doc, call.name)
+        if recv is not None:
+            sym = _method_symbol_for(doc, recv[0], str(call.name))
     if sym is None or not isinstance(sym.type_, FuncType):
         return None
     active = explicit + (1 if _receiver_implicit(doc, call) else 0)

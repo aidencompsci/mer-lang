@@ -147,6 +147,15 @@ fn probe() {
         in (hover_markup(hdoc, member_position(HOVER, "rl.init_window")) or ""),
     )
     check(
+        "hover use path shows module",
+        "math: module" in (hover_markup(hdoc, token_position(HOVER, '"math"', offset=1)) or ""),
+    )
+    check(
+        "hover aliased use path shows module path",
+        "pyray: module"
+        in (hover_markup(hdoc, token_position(HOVER, '"pyray" as rl', offset=1)) or ""),
+    )
+    check(
         "hover math.floor shows runtime signature",
         "floor(x, /)" in (hover_markup(hdoc, member_position(HOVER, "math.floor")) or ""),
     )
@@ -350,6 +359,81 @@ fn add(self: Vector2, other: Vector2) { pyray.vector2_add(self, other) }
     check(
         "bare Vector2 annotation resolves to nothing",
         hover_markup(bfdoc, token_position(bare_fn, "self: Vector2", offset=6)) is None,
+    )
+
+    # --- builtins ------------------------------------------------------------
+    BUILTINS = """fn probe() {
+  let xs = list[3, 1, 2]
+  let low = min(1.5, 2.0)
+  let count = len(xs)
+  let total = sum(xs)
+  let n = int(2.9)
+  for range(0, 3) let i {
+    let xoff = (i * 2) + 1
+  }
+  let label = str(total)
+}
+"""
+    budoc = build_document(URI, BUILTINS)
+    check("builtins resolve without unbound diagnostics", budoc.resolved.errors == {})
+    check("builtin call has no type diagnostics", type_diagnostics(budoc) == [])
+    check(
+        "hover builtin min shows signature/doc",
+        "min(iterable" in (hover_markup(budoc, token_position(BUILTINS, "min(1.5", offset=0)) or ""),
+    )
+    check(
+        "hover builtin len shows signature",
+        "len(obj, /)" in (hover_markup(budoc, token_position(BUILTINS, "len(xs)", offset=0)) or ""),
+    )
+    check(
+        "hover builtin range shows signature/doc",
+        "range: class" in (hover_markup(budoc, token_position(BUILTINS, "range(0, 3)", offset=0)) or ""),
+    )
+    for local, expected in (
+        ("low", "float"),
+        ("count", "int"),
+        ("total", "int"),
+        ("n", "int"),
+        ("xoff", "int"),
+        ("label", "string"),
+    ):
+        check(
+            f"builtin chain infers {local}: {expected}",
+            f"{local}: {expected}"
+            in (hover_markup(budoc, token_position(BUILTINS, f"let {local}", offset=4)) or ""),
+        )
+    check(
+        "for range loop variable infers i: int",
+        "i: int" in (hover_markup(budoc, token_position(BUILTINS, "let i", offset=4)) or ""),
+    )
+
+    COLLIDE = """use "random"
+type Box { color: int }
+fn random(type: Box, color: int): Box{color: color}
+fn probe() {
+  let b = Box.random(1)
+  let r = random.random()
+}
+"""
+    cdoc = build_document(URI, COLLIDE)
+    check(
+        "module import stays a module despite same-named method",
+        "random: module"
+        in (hover_markup(cdoc, token_position(COLLIDE, "use \"random\"", offset=5)) or ""),
+    )
+    check(
+        "module use site hover stays module",
+        "random: module"
+        in (hover_markup(cdoc, token_position(COLLIDE, "random.random()", offset=0)) or ""),
+    )
+    check(
+        "colliding method hover still resolves by receiver",
+        "random: fn(Box, int) Box"
+        in (hover_markup(cdoc, token_position(COLLIDE, "Box.random", offset=4)) or ""),
+    )
+    check(
+        "colliding method result infers Box",
+        "b: Box" in (hover_markup(cdoc, token_position(COLLIDE, "let b", offset=4)) or ""),
     )
 
     # --- diagnostics (TI-5 query core) ---------------------------------------

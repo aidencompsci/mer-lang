@@ -72,7 +72,14 @@ from src.ast_models import (
     WrappedExpression,
 )
 from src.ast_primitives import Bool, FcallIdent, Float, Ident, Int, String, StructInitIdent
-from src.codegen.context import ResolvedModule, Scope, Symbol, SymbolKind
+from src.codegen.builtins import builtin_call_type
+from src.codegen.context import (
+    ReceiverKind,
+    ResolvedModule,
+    Scope,
+    Symbol,
+    SymbolKind,
+)
 from src.codegen.external_modules import (
     ModuleMember,
     module_class_member,
@@ -93,6 +100,7 @@ from src.codegen.types import (
     TypeExpr,
     TypeRef,
     Unknown,
+    iterable_elem,
     join,
 )
 
@@ -747,10 +755,17 @@ def _bind_idents(acc: _Acc, decl: VarDeclaration, rhs_t: TypeExpr) -> None:
 
 
 def _type_of_call(acc: _Acc, node: FunctionCallExpression) -> TypeExpr:
+    positional: list[TypeExpr] = []
+    named: dict[str, TypeExpr] = {}
     for a in node.args.args:
         arg = a.arg
-        _infer_expr(acc, arg.expr if isinstance(arg, FunctionCallNamedArg) else arg)
+        if isinstance(arg, FunctionCallNamedArg):
+            named[str(arg.arg_name)] = _type_of_child(acc, arg.expr)
+        else:
+            positional.append(_type_of_child(acc, arg))
     sym = acc.reference(node.name)
+    if sym is not None and sym.kind is SymbolKind.BUILTIN:
+        return builtin_call_type(str(node.name), positional, named)
     if sym is None or not isinstance(sym.type_, FuncType):
         return UNKNOWN
     # arity check, recorded not published (decision #6)
@@ -842,11 +857,19 @@ def _type_of_for(acc: _Acc, node: ForExpression) -> TypeExpr:
     cond_t = _type_of_child(acc, node.cond)
     if node.binding.bind is not None:
         # the loop variable's type is the iterable's element type where
-        # the iterable is a typed list/set; else Unknown in v1
-        elem_t = cond_t.elem if isinstance(cond_t, (ListType, SetType)) else UNKNOWN
-        for ident in node.binding.bind.idents.patterns:
-            if (sym := acc.definition(ident)) is not None:
+        # the iterable is a known type (list/set/iterable/tuple/map/string);
+        # destructuring a tuple element binds each name positionally
+        elem_t = iterable_elem(cond_t)
+        idents = list(node.binding.bind.idents.patterns)
+        for i, ident in enumerate(idents):
+            if (sym := acc.definition(ident)) is None:
+                continue
+            if len(idents) == 1:
                 sym.type_ = elem_t
+            elif isinstance(elem_t, TupleType) and i < len(elem_t.elems):
+                sym.type_ = elem_t.elems[i]
+            else:
+                sym.type_ = UNKNOWN
     body_t = _type_of_child(acc, node.body)
     # the loop's value is the last body value, None when it never runs —
     # matching the settled codegen decision (T | None)
@@ -891,6 +914,33 @@ def _chain_walk(acc: _Acc, chain, recv_node, recv_t: TypeExpr) -> TypeExpr:
     return UNKNOWN
 
 
+def _method_symbol(acc: _Acc, recv_t: TypeExpr, name: str) -> Symbol | None:
+    """Find the method-marked mylang fn attached to `recv_t` with `name`.
+    Receiver-based, so it still works when the method's source name is
+    shadowed in module scope by an import/type (`use "random"` plus a
+    `Box.random` method) or shared by methods on two types."""
+    for fn_sym in acc.resolved.methods.values():
+        binding = fn_sym.method
+        if binding is None or str(fn_sym.name) != name:
+            continue
+        if isinstance(recv_t, TypeRef):
+            if (
+                binding.type_sym is recv_t.symbol
+                and binding.kind in (ReceiverKind.INSTANCE, ReceiverKind.CLASS)
+            ):
+                return fn_sym
+        elif isinstance(recv_t, Primitive):
+            if binding.kind is ReceiverKind.FREE and binding.type_name == recv_t.name:
+                return fn_sym
+        elif isinstance(recv_t, ExternalType):
+            if (
+                binding.kind is ReceiverKind.FREE
+                and binding.type_name == f"{recv_t.module}.{recv_t.name}"
+            ):
+                return fn_sym
+    return None
+
+
 def _call_type_in_chain(acc: _Acc, call: FunctionCallExpression, recv_t: TypeExpr) -> TypeExpr:
     for a in call.args.args:
         arg = a.arg
@@ -899,10 +949,14 @@ def _call_type_in_chain(acc: _Acc, call: FunctionCallExpression, recv_t: TypeExp
         return _call_external_type(
             recv_t.module, module_member(recv_t.module, str(call.name))
         )
-    # a call name that resolves to a module fn uses that fn's declared
-    # signature — FREE-method sugar (fn(recv, args)) and INSTANCE/CLASS
-    # method calls (recv.fn(args)) both bottom out in the fn's declared
-    # return.
+    # a call name that resolves to a method on the receiver uses that fn's
+    # declared signature — FREE-method sugar (fn(recv, args)) and
+    # INSTANCE/CLASS method calls (recv.fn(args)) both bottom out in the
+    # fn's declared return. Receiver lookup first keeps same-named methods
+    # on different types (or an import with the same name) unambiguous.
+    method_sym = _method_symbol(acc, recv_t, str(call.name))
+    if method_sym is not None and isinstance(method_sym.type_, FuncType):
+        return method_sym.type_.ret
     sym = acc.reference(call.name)
     if sym is not None and isinstance(sym.type_, FuncType):
         return sym.type_.ret
