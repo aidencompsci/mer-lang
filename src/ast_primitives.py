@@ -12,6 +12,8 @@ restricted_ident_set = [
     "return",
     "if",
     "for",
+    "break",
+    "continue",
     "not",
     "and",
     "or",
@@ -28,6 +30,8 @@ restricted_fcall_set = [
     "let",
     "true",
     "false",
+    "break",
+    "continue",
 ]
 restrict_fcall_ident: str = "|".join(restricted_fcall_set)
 

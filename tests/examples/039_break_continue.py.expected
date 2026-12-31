@@ -1,0 +1,72 @@
+from dataclasses import dataclass
+from typing import Any
+def __mylang_irem(a, b):
+    """Nim-style irem: remainder with the sign of the dividend."""
+    return a - __mylang_idiv(a, b) * b
+
+
+def __mylang_idiv(a, b):
+    """Nim-style idiv: integer division truncating toward zero."""
+    q = a // b
+    if q < 0 and q * b != a:
+        q += 1
+    return q
+
+
+def __mylang_each(cond):
+    """`for <expr>`: an iterable is iterated, a bool loops while truthy
+    (re-evaluating `cond` each round so the condition is polled)."""
+    value = cond()
+    return __mylang_while(cond, value) if isinstance(value, bool) else value
+
+
+def __mylang_while(cond, value):
+    while value:
+        yield None
+        value = cond()
+
+
+def main():
+    n = 0
+    __mylang_for_1 = None
+    for __mylang_iter_2 in __mylang_each(lambda: (True)):
+        n += 1
+        __mylang_if_3 = None
+        if (n == 3):
+            break
+        __mylang_for_1 = __mylang_if_3
+    (print(n))
+    __mylang_for_3 = None
+    for __mylang_iter_4 in __mylang_each(lambda: ([1, 2, 3, 4, 5])):
+        x = __mylang_iter_4
+        __mylang_if_5 = None
+        if (x == 2):
+            continue
+        __mylang_if_6 = None
+        if (x == 4):
+            break
+        __mylang_for_3 = print(x)
+    i = 0
+    sum = 0
+    __mylang_for_5 = None
+    for __mylang_iter_6 in __mylang_each(lambda: ((i < 5))):
+        i += 1
+        __mylang_if_7 = None
+        if (i == 2):
+            continue
+        sum += i
+        __mylang_for_5 = sum
+    (print(sum))
+    def __mylang_block_7():
+        __mylang_for_8 = None
+        for __mylang_iter_9 in __mylang_each(lambda: ([1, 2, 3, 4])):
+            x = __mylang_iter_9
+            __mylang_if_10 = None
+            if (x == 3):
+                break
+            __mylang_for_8 = x
+        return __mylang_for_8
+    total = __mylang_block_7()
+    return print(total)
+
+main()

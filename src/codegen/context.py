@@ -111,6 +111,11 @@ class EmitContext:
     # statement container via take_hoisted, which prefixes the flush site's
     # indentation — so a hoisted def nests correctly wherever it lands
     hoisted: list[list[str]] = field(default_factory=list)
+    # enclosing `for` bodies while emitting statements; `break` / `continue`
+    # emit only when > 0 (a clear error instead of a Python SyntaxError).
+    # Kept by indented(), zeroed by relative(): a hoisted block becomes its
+    # own Python function, so loop control cannot cross into it.
+    loop_depth: int = 0
 
     def indented(self) -> "EmitContext":
         return EmitContext(
@@ -120,6 +125,7 @@ class EmitContext:
             _used_names=self._used_names,
             _fresh_counter=self._fresh_counter,
             hoisted=self.hoisted,
+            loop_depth=self.loop_depth,
         )
 
     def relative(self) -> "EmitContext":
@@ -132,6 +138,7 @@ class EmitContext:
             _used_names=self._used_names,
             _fresh_counter=self._fresh_counter,
             hoisted=self.hoisted,
+            loop_depth=0,
         )
 
     def fresh(self, base: str) -> str:

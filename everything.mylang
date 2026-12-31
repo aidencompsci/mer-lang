@@ -130,7 +130,7 @@ fn add_report_cost(user: User, report_id: int) Cost?Err {
     # r regex
 # bitwise operators
 # operator chaining/relative: `1 < x < 10` but also `a and b and c`
-# break/continue, simple
+# while keyword: will NOT be added — `for <bool cond>` is the only loop form (break/continue are statements)
 # destructuring: use `{...}` whever an ident is allowed in bindings
 # specifically denote lambda functions
 fn abc: ... or fn abc { ... }

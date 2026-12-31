@@ -110,6 +110,8 @@ class Expression(at, EmitsCode):
         | DotChainExpression
         | IfExpression
         | ForExpression
+        | BreakExpression
+        | ContinueExpression
         | MatchExpression
         | ParenExpression
     )
@@ -1160,6 +1162,9 @@ class MatchExpressionCase(at, EmitsCode):
 
 @dataclass
 class ForExpression(at, EmitsCode):
+    # `for` is the language's only loop keyword. `while` is deliberately
+    # absent from the grammar and will not be added: a bool condition already
+    # loops (see docs/plans/codegen.md decisions register #7).
     for_ = "for"
     cond: Expression
     binding: ForBinding
@@ -1181,6 +1186,7 @@ class ForExpression(at, EmitsCode):
         cond = self.cond.emit_code(ctx)
         lines.append(f"{pad}for {iter_name} in __mylang_each(lambda: ({cond})):")
         body_ctx = ctx.indented()
+        body_ctx.loop_depth = ctx.loop_depth + 1
         if self.binding.bind is not None:
             idents = list(self.binding.bind.idents.patterns)
             targets = ", ".join(ctx.mangled(i) for i in idents)
@@ -1215,6 +1221,47 @@ class ForBinding(at, EmitsCode):
 
     def emit_code(self, ctx: EmitContext) -> str:
         return self.bind.emit_code(ctx) if self.bind is not None else ""
+
+
+def _emit_loop_control(ctx: EmitContext, keyword: str) -> tuple[list[str], str | None]:
+    # break/continue only make sense as statements directly in a `for` body:
+    # outside a loop Python would reject the generated code with a
+    # SyntaxError, and an expression-position block hoists into its own def
+    # where loop control cannot cross, so reject both with a clear error
+    if ctx.loop_depth == 0:
+        raise ValueError(
+            f"`{keyword}` outside a loop: `{keyword}` is only valid as a "
+            "statement inside a `for` body"
+        )
+    return ["    " * ctx.indent + keyword], None
+
+
+@dataclass
+class BreakExpression(at, EmitsCode):
+    break_ = "break"
+
+    def emit_code(self, ctx: EmitContext) -> str:
+        raise ValueError(
+            "`break` cannot be used as a value; use it as a statement inside "
+            "a `for` body"
+        )
+
+    def emit_stmt(self, ctx: EmitContext) -> tuple[list[str], str | None]:
+        return _emit_loop_control(ctx, "break")
+
+
+@dataclass
+class ContinueExpression(at, EmitsCode):
+    continue_ = "continue"
+
+    def emit_code(self, ctx: EmitContext) -> str:
+        raise ValueError(
+            "`continue` cannot be used as a value; use it as a statement "
+            "inside a `for` body"
+        )
+
+    def emit_stmt(self, ctx: EmitContext) -> tuple[list[str], str | None]:
+        return _emit_loop_control(ctx, "continue")
 
 
 @dataclass
