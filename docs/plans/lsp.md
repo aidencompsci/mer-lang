@@ -18,7 +18,8 @@ A language server over `parse → correlate → resolve → infer`, answering:
 - **hover** on a name → `name: Type` (`user: User`, `double: fn(int) int`);
   on a member access → the field type (`age: int`) or the external module
   member's signature/type (`init_window(width: int, height: int, title: str) -> None`,
-  `RAYWHITE: Color`); on any expression → its inferred type
+  `RAYWHITE: Color`); on any expression → its inferred type (external
+  classes render with their module path, e.g. `mouse: pyray.Vector2`)
 - **member completion** after `.` → the receiver type's fields + methods,
   the FREE methods for a primitive or external receiver, the public members
   of an imported Python module (`use "pyray"` → `pyray.`), or an external

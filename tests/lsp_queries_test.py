@@ -155,8 +155,8 @@ fn probe() {
         "pi: float" in (hover_markup(hdoc, member_position(HOVER, "math.pi")) or ""),
     )
     check(
-        "hover external call result (mouse: Vector2)",
-        "mouse: Vector2"
+        "hover external call result (mouse: pyray.Vector2)",
+        "mouse: pyray.Vector2"
         in (hover_markup(hdoc, token_position(HOVER, "mouse.x")) or ""),
     )
     check(
@@ -168,21 +168,21 @@ fn probe() {
     )
     check(
         "hover external method call shows typed signature",
-        "add: fn(Vector2, Vector2) Vector2"
+        "add: fn(pyray.Vector2, pyray.Vector2) pyray.Vector2"
         in (
             hover_markup(hdoc, token_position(HOVER, "mouse.add", offset=6)) or ""
         ),
     )
     check(
-        "hover external method result (offset: Vector2)",
-        "offset: Vector2"
+        "hover external method result (offset: pyray.Vector2)",
+        "offset: pyray.Vector2"
         in (
             hover_markup(hdoc, token_position(HOVER, "offset =", offset=0)) or ""
         ),
     )
     check(
-        "hover external annotation (Vector2)",
-        "Vector2"
+        "hover external annotation (pyray.Vector2)",
+        "pyray.Vector2"
         in (
             hover_markup(
                 hdoc, token_position(HOVER, "self: Vector2", offset=6)
@@ -191,8 +191,8 @@ fn probe() {
         ),
     )
     check(
-        "hover method self in body (self: Vector2)",
-        "self: Vector2"
+        "hover method self in body (self: pyray.Vector2)",
+        "self: pyray.Vector2"
         in (
             hover_markup(
                 hdoc,
@@ -207,7 +207,7 @@ fn probe() {
     check(
         "signature help external method",
         sh is not None
-        and sh.label == "add(self: Vector2, other: Vector2) -> Vector2"
+        and sh.label == "add(self: pyray.Vector2, other: pyray.Vector2) -> pyray.Vector2"
         and sh.active == 1,
     )
     check(
