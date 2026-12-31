@@ -122,9 +122,20 @@ fn add_report_cost(user: User, report_id: int) Cost?Err {
 }
 
 
+## Top-level
+# Only definitions (`fn`, `type`) and `use` are allowed at module scope: no
+# top-level variables or statements. Initialize runtime values inside `main`.
+# Top-level consts may be revisited later or added as needed.
+
+## Methods / members / extensions
+# Member and extension syntax is method sugar: a function whose receiver
+# parameter is `self: T` (instance) or `type: T` (static/constructor) can be
+# called with `value.method(...)` / `Type.method(...)`. This works for local
+# types and external Python types (e.g. `self: pyray.Vector2`).
+
 # *missing*
 # string prefixes
-    # f format
+    # f format / string interpolation: planned later
     # b binary
     # t template
     # r regex
@@ -139,7 +150,7 @@ fn add_report_cost(user: User, report_id: int) Cost?Err {
 # package structure: clarify it's like go
 # clarify tests
 # macro/meta programming
-# clarify operator overloading
+# operator overloading: will NOT be added
 # naming conventions: prefer snake case for variables and functions, upper camel for types, lower camel for generics
 # clarify may/result. What is it called? Should be the same, May[t] == Result[T, none]
     # clarify that ok,err,some,none are auto imported along with Result
