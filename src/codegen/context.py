@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 from enum import Enum
 from keyword import iskeyword
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING
 
 from lark.ast_utils import Ast
@@ -170,11 +170,13 @@ class EmitContext:
             raise KeyError(f"no symbol for {node!r}")
         return sym  # pyright: ignore[reportUnknownVariableType, reportReturnType]
 
-    def block_name(self) -> str:
-        self._fresh_counter += 1
-        name = f"__mylang_block_{self._fresh_counter}"
-        self._used_names.add(name)
-        return name
+    def block_name(self, base: str = "block") -> str:
+        while True:
+            self._fresh_counter += 1
+            name = f"__mylang_{base}_{self._fresh_counter}"
+            if name not in self._used_names:
+                self._used_names.add(name)
+                return name
 
     def register_hoisted(self, lines: list[str]) -> None:
         self.hoisted.append(lines)
@@ -209,28 +211,60 @@ def emit_block_stmts(ctx: EmitContext, exprs: list) -> tuple[list[str], str | No
     return lines, value
 
 
-def hoist_stmt(ctx: EmitContext, node: Ast) -> str:
-    """Hoist a statement-shaped node (assignment, for, block, ...) into a
-    named function and return the call expression for use in expression
-    position (docs/plans/codegen.md: hoisting, always)."""
-    name = ctx.block_name()
-    header = f"def {name}():"
+def _hoist_def(
+    ctx: EmitContext,
+    base: str,
+    params: str,
+    emit_body: Callable[[EmitContext], tuple[list[str], str | None]],
+    *,
+    call: bool,
+) -> str:
+    """Shared def-hoisting for expression-position blocks (called) and
+    lambdas (returned as a function object)."""
+    name = ctx.block_name(base)
+    header = f"def {name}({params}):"
     rel = ctx.relative()
     # defs already pending in the buffer belong to the *enclosing* emission
     # (e.g. a sibling ternary branch) and must flush at the outer site;
     # only defs registered while emitting this block's body nest inside it
     pending = list(ctx.hoisted)
     ctx.hoisted.clear()
-    stmt_lines, value = node.emit_stmt(rel)  # pyright: ignore[reportAttributeAccessIssue]
+    stmt_lines, value = emit_body(rel)
     inner = ctx.take_hoisted(0)
     ctx.hoisted.extend(pending)
-    body_lines = list(stmt_lines) + inner
+    # nested defs must precede the statements that reference them
+    body_lines = list(inner) + list(stmt_lines)
     if value is not None:
         body_lines.append(f"return {value}")
     if not body_lines:
         body_lines = ["pass"]
     ctx.register_hoisted([header] + _indent_all(body_lines, 1))
-    return f"{name}()"
+    return f"{name}()" if call else name
+
+
+def hoist_stmt(ctx: EmitContext, node: Ast) -> str:
+    """Hoist a statement-shaped node (assignment, for, block, ...) into a
+    named function and return the call expression for use in expression
+    position (docs/plans/codegen.md: hoisting, always)."""
+    return _hoist_def(
+        ctx,
+        "block",
+        "",
+        lambda rel: node.emit_stmt(rel),  # pyright: ignore[reportAttributeAccessIssue]
+        call=True,
+    )
+
+
+def hoist_lambda(ctx: EmitContext, params: str, body: Ast) -> str:
+    """Hoist a lambda body into a nested def just before its use site and
+    return the *function object* name (not a call) for expression position."""
+    return _hoist_def(
+        ctx,
+        "lambda",
+        params,
+        lambda rel: body.emit_stmt(rel),  # pyright: ignore[reportAttributeAccessIssue]
+        call=False,
+    )
 
 
 def _indent_all(lines: list[str], levels: int) -> list[str]:

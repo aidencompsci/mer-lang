@@ -1,0 +1,42 @@
+fn apply(value: int, f: fn(int)int): f(value)
+
+fn make_adder(amount: int) fn(int)int {
+    fn x: x + amount
+}
+
+fn main() {
+    let add_one = fn x: x + 1
+    print(add_one(41))
+
+    let multiply = fn x, y { x * y }
+    print(multiply(6, 7))
+
+    let answer = fn: 42
+    print(answer())
+
+    let constant = fn { 7 }
+    print(constant())
+
+    let base = 100
+    let add_base = fn n { n + base }
+    print(add_base(23))
+
+    let nested = fn a { fn b: a * b }
+    let times_three = nested(3)
+    print(times_three(9))
+
+    print(apply(21, fn x: x * 2))
+    print(apply(7, make_adder(5)))
+
+    let shift = fn offset {
+        fn value { value + offset }
+    }
+    let shift_five = shift(5)
+    print(shift_five(10))
+
+    let greet = fn name {
+        let message = name
+        message
+    }
+    print(greet("hello"))
+}

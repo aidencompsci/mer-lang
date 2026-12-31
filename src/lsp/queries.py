@@ -16,9 +16,13 @@ from src.ast_models import (
     DotChainCallContinuation,
     DotChainExpression,
     DotChainIdentContinuation,
+    Expression,
     FunctionCallExpression,
     FunctionDefinition,
+    LambdaExpression,
+    ParenExpression,
     TypeDefinition,
+    VarDeclaration,
 )
 from src.ast_primitives import FcallIdent, Ident, StructInitIdent
 from src.codegen.context import ResolvedModule, Scope, Symbol, SymbolKind
@@ -544,13 +548,22 @@ def _hint_for(
 
 def _param_names(doc: Document, sym: Symbol) -> list[str]:
     """The definition's parameter names, positional — `Symbol.node` is the
-    *name* node, so the FunctionDefinition is found by matching the
-    definition-site symbol."""
+    *name* node, so the FunctionDefinition (or let-bound lambda) is found by
+    matching the definition-site symbol."""
     for node in iter_nodes(doc.module):
         if isinstance(node, FunctionDefinition) and doc.resolved.definitions.get(
             id(node.name)
         ) is sym:
             return [str(a.name) for a in node.args.args]
+        if isinstance(node, VarDeclaration) and any(
+            doc.resolved.definitions.get(id(ident)) is sym
+            for ident in node.idents.patterns
+        ):
+            value = node.expr
+            while isinstance(value, (Expression, ParenExpression)):
+                value = value.expr
+            if isinstance(value, LambdaExpression):
+                return [str(name) for name in value.params.names]
     return []
 
 

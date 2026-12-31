@@ -1,0 +1,81 @@
+from dataclasses import dataclass
+from typing import Any
+def __mylang_irem(a, b):
+    """Nim-style irem: remainder with the sign of the dividend."""
+    return a - __mylang_idiv(a, b) * b
+
+
+def __mylang_idiv(a, b):
+    """Nim-style idiv: integer division truncating toward zero."""
+    q = a // b
+    if q < 0 and q * b != a:
+        q += 1
+    return q
+
+
+def __mylang_each(cond):
+    """`for <expr>`: an iterable is iterated, a bool loops while truthy
+    (re-evaluating `cond` each round so the condition is polled)."""
+    value = cond()
+    return __mylang_while(cond, value) if isinstance(value, bool) else value
+
+
+def __mylang_while(cond, value):
+    while value:
+        yield None
+        value = cond()
+
+
+def apply(value, f):
+    return f(value)
+def make_adder(amount):
+    def __mylang_lambda_1(x):
+        return (x + amount)
+    return __mylang_lambda_1
+def main():
+    def __mylang_lambda_2(x):
+        return (x + 1)
+    add_one = __mylang_lambda_2
+    (print(add_one(41)))
+    def __mylang_lambda_3(x, y):
+        return (x * y)
+    multiply = __mylang_lambda_3
+    (print(multiply(6, 7)))
+    def __mylang_lambda_4():
+        return 42
+    answer = __mylang_lambda_4
+    (print(answer()))
+    def __mylang_lambda_5():
+        return 7
+    constant = __mylang_lambda_5
+    (print(constant()))
+    base = 100
+    def __mylang_lambda_6(n):
+        return (n + base)
+    add_base = __mylang_lambda_6
+    (print(add_base(23)))
+    def __mylang_lambda_7(a):
+        def __mylang_lambda_8(b):
+            return (a * b)
+        return __mylang_lambda_8
+    nested = __mylang_lambda_7
+    times_three = nested(3)
+    (print(times_three(9)))
+    def __mylang_lambda_9(x):
+        return (x * 2)
+    (print(apply(21, __mylang_lambda_9)))
+    (print(apply(7, make_adder(5))))
+    def __mylang_lambda_10(offset):
+        def __mylang_lambda_11(value):
+            return (value + offset)
+        return __mylang_lambda_11
+    shift = __mylang_lambda_10
+    shift_five = shift(5)
+    (print(shift_five(10)))
+    def __mylang_lambda_12(name):
+        message = name
+        return message
+    greet = __mylang_lambda_12
+    return print(greet("hello"))
+
+main()

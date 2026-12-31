@@ -64,7 +64,10 @@ hint wants `greet(self: User, greeting: string) -> string`. So the
 label is assembled per-callee from the definition node
 (`definitions[id(fn.name)] is symbol` → `FunctionDefinition.args`; the
 types-only `def_nodes` map doesn't cover functions), not from the
-`FuncType` tuple alone.
+`FuncType` tuple alone. For a `let`-bound lambda
+(`definitions[id(ident)] is symbol` → `VarDeclaration.expr` →
+`LambdaExpression.params`), parameter names come from the lambda's bare
+parameter list.
 
 ### Which call, which callee
 
@@ -82,11 +85,12 @@ plain calls (`f(...)`), method calls (`user.get_age(...)`, the
 INSTANCE/CLASS binding's fn), and FREE sugar (`5.double(...)`, the
 renamed fn) — one lookup, no per-form walks.
 
-Callee's `type_` missing or not a `FuncType` (a `let`-bound callable,
-annotation-less fn) → `None`, no hint. Same non-answer for
-`SymbolKind` mismatches and any lookup miss — every failure mode is
-"no hint", never a raise. Empty document → `None` (placeholder
-contract).
+Callee's `type_` missing or not a `FuncType` (an unannotated
+non-function binding, annotation-less fn with no signature) → `None`, no
+hint. A `let`-bound lambda does have an inferred `FuncType` (bare params
+`Unknown`) and gets a hint with its parameter names. Same non-answer for
+`SymbolKind` mismatches and any lookup miss — every failure mode is "no
+hint", never a raise. Empty document → `None` (placeholder contract).
 
 ### The active parameter index
 

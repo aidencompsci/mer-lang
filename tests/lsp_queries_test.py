@@ -521,6 +521,69 @@ fn probe() {
     bdoc2 = build_document(URI, "fn broken() { let = }")
     check("sig help broken no-call -> None", signature_help(bdoc2, Position(0, 12)) is None)
 
+    # --- lambdas (docs/plans/lambdas.md) ------------------------------------
+    LAMBDA = """fn apply(value: int, f: fn(int)int): f(value)
+
+fn main() {
+  let constant = fn x: 42
+  let double = fn x: x * 2
+  let answer = fn: 42
+  let n = constant(1)
+  let q = answer()
+}
+"""
+    ldoc = build_document(URI, LAMBDA)
+    check(
+        "hover lambda parameter (x: ?)",
+        "x: ?" in (hover_markup(ldoc, token_position(LAMBDA, "fn x: 42", offset=3)) or ""),
+    )
+    check(
+        "hover let-bound lambda (constant: fn(?) int)",
+        "constant: fn(?) int"
+        in (hover_markup(ldoc, token_position(LAMBDA, "constant = fn", offset=2)) or ""),
+    )
+    check(
+        "hover zero-parameter lambda (answer: fn() int)",
+        "answer: fn() int"
+        in (hover_markup(ldoc, token_position(LAMBDA, "answer = fn", offset=2)) or ""),
+    )
+    param_pos = token_position(LAMBDA, "fn x: x * 2", offset=3)
+    use_pos = token_position(LAMBDA, "x * 2", offset=0)
+    use_sym = symbol_at(ldoc, use_pos)
+    check(
+        "lambda parameter use jumps to its binding",
+        use_sym is not None
+        and definition_location(ldoc, use_sym) is not None
+        and definition_location(ldoc, use_sym).start == param_pos,
+    )
+    refs = references_of(ldoc, symbol_at(ldoc, param_pos))
+    check(
+        "lambda parameter references include def + use",
+        sorted((r.start.line, r.start.column) for r in refs)
+        == [(4, param_pos.column), (4, use_pos.column)],
+    )
+    sh = signature_help(
+        ldoc, token_position(LAMBDA, "constant(1)", offset=len("constant("))
+    )
+    check(
+        "signature help for let-bound lambda",
+        sh is not None
+        and sh.label == "constant(x) -> int"
+        and sh.params == ("x",)
+        and sh.active == 0,
+    )
+    sh = signature_help(
+        ldoc, token_position(LAMBDA, "answer()", offset=len("answer("))
+    )
+    check(
+        "signature help for zero-parameter lambda",
+        sh is not None
+        and sh.label == "answer() -> int"
+        and sh.params == ()
+        and sh.active is None,
+    )
+    check("lambda probe has no diagnostics", type_diagnostics(ldoc) == [])
+
     # --- store -------------------------------------------------------------
     store = DocumentStore()
     store.open(URI, PROBE)

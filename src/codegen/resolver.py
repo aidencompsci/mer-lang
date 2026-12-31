@@ -27,6 +27,7 @@ from src.ast_models import (
     FunctionDefinition,
     IfExpression,
     InitializationParamNamed,
+    LambdaExpression,
     MatchExpression,
     MatchExpressionCase,
     QualifiedTypeAnnotation,
@@ -358,6 +359,15 @@ def _walk_any(acc: _Acc, node, scope: Scope) -> None:
         if node.returns.type is not None:
             _walk_type_annotation(acc, node.returns.type, fn_scope)
         _walk_any(acc, node.body, fn_scope)
+        return
+
+    if isinstance(node, LambdaExpression):
+        # bare lambda params are locals in the lambda's own scope; outer
+        # bindings stay visible through the parent scope (closures)
+        lambda_scope = _new_scope(acc, node, scope)
+        for ident in node.params.names:
+            acc.bind(ident, SymbolKind.LOCAL, lambda_scope, defining=ident)
+        _walk_any(acc, node.body, lambda_scope)
         return
 
     if isinstance(node, (TypeDefinition, TypeDefinitionTag, TypeDefinitionAlias)):

@@ -44,6 +44,7 @@ from src.ast_models import (
     InitializationParamNamed,
     InfixLogicalOperator,
     InfixOperatorExpression,
+    LambdaExpression,
     ListLiteralExpression,
     ListTypeAnnotation,
     MapLiteralExpression,
@@ -559,16 +560,7 @@ def _infer_function(acc: _Acc, fn: FunctionDefinition) -> None:
             sym.type_ = annotation_to_type(acc, arg.type)
         if arg.default_value is not None:
             _infer_expr(acc, arg.default_value.expr)
-    body = fn.body.body
-    if isinstance(body, ExpressionBodyBlock):
-        if body.exprs:
-            for e in body.exprs:
-                _infer_expr(acc, e)
-            body_t = acc.expr_types.get(id(body.exprs[-1]), UNKNOWN)
-        else:
-            body_t = UNKNOWN
-    else:
-        body_t = _type_of_child(acc, body.exprs)
+    body_t = _infer_body(acc, fn.body)
     # an annotation-less return is refined from the body's last expression
     # (the corpus never annotates returns; without this, every call to a
     # corpus fn would be Unknown). Functions are walked in module order,
@@ -577,6 +569,34 @@ def _infer_function(acc: _Acc, fn: FunctionDefinition) -> None:
     if (fn_sym := acc.definition(fn.name)) is not None and isinstance(fn_sym.type_, FuncType):
         if isinstance(fn_sym.type_.ret, Unknown) and not isinstance(body_t, Unknown):
             fn_sym.type_ = FuncType(fn_sym.type_.params, body_t)
+
+
+def _infer_body(acc: _Acc, body) -> TypeExpr:
+    """Infer an ExpressionBodyEither (named fn or lambda body): walk every
+    expression; the body's value type is the last expression's type, or
+    Unknown for an empty block."""
+    inner = body.body
+    if isinstance(inner, ExpressionBodyBlock):
+        if not inner.exprs:
+            return UNKNOWN
+        for e in inner.exprs:
+            _infer_expr(acc, e)
+        return acc.expr_types.get(id(inner.exprs[-1]), UNKNOWN)
+    return _type_of_child(acc, inner.exprs)
+
+
+def _type_of_lambda(acc: _Acc, node: LambdaExpression) -> TypeExpr:
+    """Lambdas are FuncTypes with Unknown bare parameter types; the body is
+    walked in the resolver-created lambda scope and its last expression type
+    becomes the return type. Contextual parameter typing is out of scope in
+    v1 (no unification), so parameters stay Unknown and are recorded on their
+    symbols for honest hover (`x: ?`)."""
+    params: list[TypeExpr] = []
+    for ident in node.params.names:
+        if (sym := acc.definition(ident)) is not None:
+            sym.type_ = UNKNOWN
+        params.append(UNKNOWN)
+    return FuncType(tuple(params), _infer_body(acc, node.body))
 
 
 def _infer_expr(acc: _Acc, node) -> None:
@@ -621,6 +641,10 @@ def _type_of(acc: _Acc, node) -> TypeExpr:
     if isinstance(node, (Primitives, Expression, ParenExpression, WrappedExpression)):
         inner = node.expr
         return _type_of_child(acc, inner)
+
+    # -- lambdas ---------------------------------------------------------------
+    if isinstance(node, LambdaExpression):
+        return _type_of_lambda(acc, node)
 
     # -- bindings -------------------------------------------------------------
     if isinstance(node, VarDeclaration):

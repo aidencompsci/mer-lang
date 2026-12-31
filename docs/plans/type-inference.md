@@ -175,6 +175,7 @@ inferred).
 | `TypeInitializationExpression` `User{...}` | `TypeRef(User)`; variant init → `TypeRef(tag base)`; alias → its target if representable, else `Unknown` |
 | `FunctionCallExpression` `f(args)` | callee `FuncType.ret`; non-function callee / no signature → `Unknown` |
 | `VarDeclaration` `let x = e` | type of `e` binds to every bound ident's symbol; destructuring of a `TupleType` binds element-wise, otherwise each ident gets `Unknown` (never the whole-RHS type — `let a, b = pair` must not claim both are the pair) |
+| `LambdaExpression` `fn x: e` / `fn x { ... }` | `FuncType` with `Unknown` for every bare parameter (params are untyped in v1; their symbols also get `Unknown`), and the body's last expression type as the return — body forms/walk shared with named functions. Let-bound lambdas flow into calls/arity checks through `VarDeclaration`; no contextual/unification parameter typing (see [the lambdas plan](lambdas.md)) |
 | `VarAssignment` | target keeps its existing type; the *expression's* value type is the RHS's |
 | `ExpressionBodyBlock` | last expression's type |
 | `ParenExpression` / `WrappedExpression` / `Expression` | inner |

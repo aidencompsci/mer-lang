@@ -126,6 +126,14 @@ CASES = [
         "other",
         "?",
     ),
+    # lambdas (docs/plans/lambdas.md): bare parameters are Unknown, the body's
+    # last expression is the return, and let-bound lambdas are callable
+    ("", "let f = fn x: 42", "f", "fn(?) int"),
+    ("", 'let g = fn: "hi"', "g", "fn() string"),
+    ("", "let f = fn x: 42\nlet y = f(1)", "y", "int"),
+    ("", "let f = fn x: x", "x", "?"),
+    ("", "let sum = fn a, b: a + b", "sum", "fn(?, ?) ?"),
+    ("", "let f = fn x { let y = 42\n y }", "f", "fn(?) int"),
 ]
 
 

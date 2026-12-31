@@ -132,8 +132,6 @@ fn add_report_cost(user: User, report_id: int) Cost?Err {
 # operator chaining/relative: `1 < x < 10` but also `a and b and c`
 # while keyword: will NOT be added — `for <bool cond>` is the only loop form (break/continue are statements)
 # destructuring: use `{...}` whever an ident is allowed in bindings
-# specifically denote lambda functions
-fn abc: ... or fn abc { ... }
 # list slicing: `list[:-1]`
 # object spread: `User{name: "temp", ..other_user}` ?
 # concurrency/async: want it to be similar to go, but we'll see

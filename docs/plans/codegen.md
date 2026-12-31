@@ -89,6 +89,7 @@ What it must handle, concretely, against the current AST:
   are three lexer-level classes for one semantic thing (a name); all three
   resolve through the same `Scope.lookup`.
 - **Scope introduction.** Module top level; `FunctionDefinition` (args + body);
+  `LambdaExpression` (bare params + body, lexically capturing outer locals);
   `ExpressionBodyBlock`; `DestructuringPattern` via `VarDeclaration` /
   `ForBindingExpression`; each `MatchExpressionCase` body gets its own child
   scope (patterns bind — settled).
@@ -272,6 +273,7 @@ call: `a %% b` → `__mylang_irem(a, b)`.
 | `InfixOperatorExpression` | via `OPERATOR_TABLE` |
 | `VarDeclaration` (destructuring) | 1 ident: plain assignment; N: tuple-unpack |
 | `VarAssignment` | (post-desugar) plain `=` assignment |
+| `LambdaExpression` | hoisted nested `def __mylang_lambda_N(params):` just before the use site, emitting the function-object name (not a call); bare params are comma-separated and untyped in v1, body forms shared with named functions (see [lambdas.md](lambdas.md)) |
 
 **Block-as-expression is the hardest single mapping** and the main thing to
 prototype first: mylang bodies are `{ a; b; c }` expressions; Python has no
@@ -288,7 +290,10 @@ __mylang_block_1()
 ```
 
 One mechanism for all blocks — including the top-level function bodies, which
-can emit as plain `def`s directly (the hoisted block *is* the body). Anything
+can emit as plain `def`s directly (the hoisted block *is* the body). Lambdas
+reuse the same def-hoisting helper (`hoist_lambda` vs `hoist_stmt`), differing
+only in that the expression position gets the hoisted def's name rather than a
+call and in taking the bare parameter list. Anything
 statement-shaped works inside (which matters now that `for` is value-carrying
 and emits Python `for` statements); the cost is verbosity and `ctx.fresh`
 bookkeeping. Consistency over cleverness: no inline-thunk fast path, so every

@@ -1,3 +1,4 @@
+import re
 from keyword import iskeyword
 from typing import Literal
 
@@ -23,6 +24,7 @@ from src.codegen.context import (
     ReceiverKind,
     SymbolKind,
     emit_block_stmts,
+    hoist_lambda,
     hoist_stmt,
 )
 
@@ -153,6 +155,7 @@ class Expression(at, EmitsCode):
         | BreakExpression
         | ContinueExpression
         | MatchExpression
+        | LambdaExpression
         | ParenExpression
     )
 
@@ -538,6 +541,22 @@ class TypeDefinitionBody(at, al, EmitsCode):
         return ""
 
 
+def _alias_hoisted(block: list[str], code: str) -> str:
+    """Rewrite references in `code` (which sits inside a Python class body
+    where `__`-prefixed names are private-name-mangled) to a
+    single-underscore alias, and append that alias assignment to the hoisted
+    def's lines. Extracts the name from a header with or without parameters
+    (`def __mylang_block_1():` / `def __mylang_lambda_2(x):`) and matches
+    both bare function-object references and calls."""
+    header = block[0]
+    def_name = header.removeprefix("def ").split("(", 1)[0]
+    alias = "_" + def_name.lstrip("_")
+    pattern = rf"(?<![A-Za-z0-9_]){re.escape(def_name)}(?![A-Za-z0-9_])"
+    code = re.sub(pattern, alias, code)
+    block.append(f"{alias} = {def_name}")
+    return code
+
+
 def _emit_nested_methods(ctx: EmitContext, type_sym) -> list[str]:
     """Emit every base-case method bound to `type_sym` as a def nested in the
     class body the caller is building (one indent deeper than ctx): a real
@@ -562,16 +581,13 @@ def _emit_nested_methods(ctx: EmitContext, type_sym) -> list[str]:
         if binding.kind is ReceiverKind.CLASS:
             lines.append(f"{pad}@classmethod")
         code = binding.node.emit_code(inner)
-        # block defs the method body hoisted flush at module level (Start's
-        # per-item take), but their calls are textually inside the class
-        # body, where Python private-mangles __-prefixed names — route the
-        # calls through single-underscore aliases defined alongside each
-        # block (same trick as defaulted type properties)
+        # FunctionDefinition now emits signature-default hoists inline
+        # inside the class body (consistent mangling); any hoist still left
+        # pending here would flush at module level, so route its references
+        # through a single-underscore alias defined alongside the def (same
+        # trick as defaulted type properties)
         for block in ctx.hoisted:
-            block_name = block[0].removeprefix("def ").removesuffix("():")
-            alias = "_" + block_name.lstrip("_")
-            code = code.replace(f"{block_name}(", f"{alias}(")
-            block.append(f"{alias} = {block_name}")
+            code = _alias_hoisted(block, code)
         ctx.hoisted[:0] = pending
         lines.append(code)
     return lines
@@ -614,23 +630,15 @@ class TypeDefinition(at, EmitsCode):
         for a, p in zip(arg_names, props, strict=True):
             if p.default_value is not None:
                 d = p.default_value.emit_code(ctx)
-                # a default in expression position may have hoisted a block
-                # def; its call lands inside the class body, where Python
-                # private-name-mangles every __-prefixed identifier. Alias
-                # each block to a single-underscore module-level name
-                # (mangling needs two leading underscores) and call through
-                # the alias.
-                # a default in expression position may have hoisted block
-                # defs; their calls land inside the class body, where Python
-                # private-name-mangles every __-prefixed identifier. Alias
-                # each block to a single-underscore module-level name
-                # (mangling needs two leading underscores) and call through
-                # the alias. ctx.hoisted holds whole blocks (list[str] each).
+                # a default in expression position may have hoisted a
+                # block/lambda def; its use lands inside the class body,
+                # where Python private-name-mangles every __-prefixed
+                # identifier. Alias each hoisted def to a
+                # single-underscore module-level name (mangling needs two
+                # leading underscores) and reference it through the alias.
                 for block in ctx.hoisted:
-                    block_name = block[0].removeprefix("def ").removesuffix("():")
-                    alias = "_" + block_name.lstrip("_")
-                    d = d.replace(f"{block_name}(", f"{alias}(")
-                    hoisted += [*block, f"{alias} = {block_name}"]
+                    d = _alias_hoisted(block, d)
+                    hoisted += block
                 ctx.hoisted.clear()
                 defaults[a] = d
         # every parameter defaults to None: v1 does not enforce
@@ -655,10 +663,14 @@ class TypeDefinition(at, EmitsCode):
         # definitions is keyed by the *name* node (see _Acc.bind).
         type_sym = ctx.resolved.definitions.get(id(self.name))
         method_lines = _emit_nested_methods(ctx, type_sym)
+        # hoisted defs from method defaults are referenced textually inside
+        # the class body; emit them (and their aliases) before the class so
+        # they exist when Python evaluates method defaults at class creation
+        method_hoisted = ctx.take_hoisted(0)
         if not arg_names and not defaults and not method_lines:
             lines.append(f"{body_pad}pass")
         lines += method_lines
-        return "\n".join(lines)
+        return "\n".join(method_hoisted + lines)
 
 
 @dataclass
@@ -1120,6 +1132,33 @@ class ExpressionBodyEither(at, EmitsCode):
 
 
 @dataclass
+class LambdaParameters(at, al, EmitsCode):
+    """Bare lambda parameter list: `fn a, b: ...`; empty means `fn: ...`."""
+
+    names: Repeater[Ident, ","]
+
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ", ".join(ctx.mangled(name) for name in self.names)
+
+
+@dataclass
+class LambdaExpression(at, EmitsCode):
+    """Anonymous function: `fn x: x + 1` or `fn x, y { x + y }`. Params
+    are bare identifiers (untyped in v1); the body reuses the named-function
+    body forms. `fn` is reserved (src/ast_primitives.py), so it cannot be
+    mistaken for an identifier in expression position. Hoisted into a nested
+    Python def just before the use site; the emitted value is the function
+    object name, not a call."""
+
+    fn = "fn"
+    params: LambdaParameters
+    body: ExpressionBodyEither
+
+    def emit_code(self, ctx: EmitContext) -> str:
+        return hoist_lambda(ctx, self.params.emit_code(ctx), self.body)
+
+
+@dataclass
 class ExpressionBodyThing(at, EmitsCode):
     body: Expression
 
@@ -1149,7 +1188,17 @@ class FunctionDefinition(at, EmitsCode):
 
     def emit_code(self, ctx: EmitContext) -> str:
         pad = "    " * ctx.indent
-        header = f"{pad}def {ctx.mangled(self.name)}({self.args.emit_code(ctx)}):"
+        # Python evaluates parameter defaults when the def statement executes,
+        # so defs hoisted while emitting the signature (e.g. a lambda default)
+        # must land immediately before the def (and be isolated from body
+        # hoists). At method indent this places them in the class body, where
+        # Python mangles both the def and its default reference consistently.
+        pending = list(ctx.hoisted)
+        ctx.hoisted.clear()
+        args_code = self.args.emit_code(ctx)
+        arg_hoisted = ctx.take_hoisted(ctx.indent)
+        ctx.hoisted.extend(pending)
+        header = f"{pad}def {ctx.mangled(self.name)}({args_code}):"
         body_ctx = ctx.indented()
         inner = self.body.body
         if isinstance(inner, ExpressionBodySingle):
@@ -1161,7 +1210,7 @@ class FunctionDefinition(at, EmitsCode):
             body_lines.append("    " * body_ctx.indent + f"return {value}")
         if not body_lines:
             body_lines.append("    " * body_ctx.indent + "pass")
-        return "\n".join([header] + body_lines)
+        return "\n".join(arg_hoisted + [header] + body_lines)
 
 
 @dataclass
