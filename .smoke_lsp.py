@@ -8,7 +8,7 @@ import sys
 
 DIAGNOSTICS = [True]  # the fake client's answer to workspace/configuration
 
-REPO = "/home/localuser/code/lang/mylang/mylang-fork"
+REPO = "/home/localuser/code/lang/mer/mer-lang"
 SRC = """type User {
   age: int,
 }
