@@ -1,6 +1,6 @@
 """infer(Start, ResolvedModule) -> TypedModule: one typed bottom-up walk
 over the *pre-desugar* tree, answering "what type is this expression /
-this local?" (docs/plans/type-inference.md).
+this local?" (dev-notes/plans/type-inference.md).
 
 Pipeline position — parallel to compile, never inside it:
 
@@ -360,7 +360,7 @@ class TypedModule:
     # id(node) -> message; recorded from day one but published to LSP only
     # behind a flag (decision #6) — corpus noise makes on-by-default wrong
     type_errors: Mapping[int, str]
-    # the LSP's member completion reads these (docs/plans/lsp.md L-2):
+    # the LSP's member completion reads these (dev-notes/plans/lsp.md L-2):
     # id(type symbol) -> its definition node, and id(type symbol) ->
     # {field name: TypeExpr} from the definition's property annotations
     def_nodes: Mapping[int, object] = field(default_factory=dict)

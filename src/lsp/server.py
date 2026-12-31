@@ -1,4 +1,4 @@
-"""The pygls server (docs/plans/lsp.md L-3, docs/plans/diagnostics.md TI-5).
+"""The pygls server (dev-notes/plans/lsp.md L-3, dev-notes/plans/diagnostics.md TI-5).
 
 Handlers stay one-liners over the query core (queries.py); all logic lives
 there so it stays testable without pygls attached. Full sync — every
@@ -222,7 +222,7 @@ def _after_dot(doc, pos: Position) -> bool:
 @server.feature(lsp.TEXT_DOCUMENT_SIGNATURE_HELP)
 def signature(ls, params: lsp.SignatureHelpParams) -> lsp.SignatureHelp | None:
     # the call's declared signature with the active parameter highlighted
-    # (SH-2, docs/plans/signature-help.md). A plain sync handler: no
+    # (SH-2, dev-notes/plans/signature-help.md). A plain sync handler: no
     # server->client request happens here, so the async-only constraint
     # from TI-5's flag read does not apply. No trigger characters in v1 —
     # clients fire signature help off their own keymaps.

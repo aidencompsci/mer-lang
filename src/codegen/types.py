@@ -1,4 +1,4 @@
-"""The inference layer's type model (docs/plans/type-inference.md).
+"""The inference layer's type model (dev-notes/plans/type-inference.md).
 
 Pure frozen dataclasses — never AST nodes, never grammar symbols. Imports
 only context.py (TypeRef needs Symbol), same import-direction rule as

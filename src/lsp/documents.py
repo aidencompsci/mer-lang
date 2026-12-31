@@ -1,4 +1,4 @@
-"""Open-document store (docs/plans/lsp.md L-2).
+"""Open-document store (dev-notes/plans/lsp.md L-2).
 
 A document is one text buffer plus every pass's side-maps over it,
 rebuilt whole on every change notification — the plan's decision #2: no

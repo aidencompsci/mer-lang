@@ -219,7 +219,7 @@ def _emit_chain(ctx: EmitContext, recv: str, chain: DotChain) -> str:
     `?` followed by an item; the item is either a direct access/call or a
     continuation node that pairs the access/call with the *next* chain
     link. The `?` optional-call marker is dropped (a v1 approximation: v1
-    has no maybe-values, so `?` cannot propagate; see docs/plans/codegen.md).
+    has no maybe-values, so `?` cannot propagate; see dev-notes/plans/codegen.md).
 
     `recv` is the *emitted* left value so far, updated at every link: a
     call item that resolves to a function marked FREE (the alt method
@@ -1042,7 +1042,7 @@ class TypeAnnotation(at, EmitsCode):
 
     def emit_code(self, ctx: EmitContext) -> str:
         # annotations are dropped at emit (v1: maybe-types are declarable
-        # but not usable; see docs/plans/codegen.md decisions register)
+        # but not usable; see dev-notes/plans/codegen.md decisions register)
         return ""
 
 
@@ -1099,7 +1099,7 @@ class ExpressionBodyBlock(at, al, EmitsCode):
 
     def emit_code(self, ctx: EmitContext) -> str:
         # block in expression position: hoist into a named function just
-        # before the use site and call it (docs/plans/codegen.md: hoisting,
+        # before the use site and call it (dev-notes/plans/codegen.md: hoisting,
         # always)
         return hoist_stmt(ctx, self)
 
@@ -1270,7 +1270,7 @@ class MatchExpressionCase(at, EmitsCode):
 class ForExpression(at, EmitsCode):
     # `for` is the language's only loop keyword. `while` is deliberately
     # absent from the grammar and will not be added: a bool condition already
-    # loops (see docs/plans/codegen.md decisions register #7).
+    # loops (see dev-notes/plans/codegen.md decisions register #7).
     for_ = "for"
     cond: Expression
     binding: ForBinding

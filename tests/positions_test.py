@@ -52,7 +52,7 @@ def iter_nodes(node):
 
 
 def check_names(module, source: str, pm: PositionMap) -> list[str]:
-    """The strongest identity check (docs/plans/lsp.md, tests): every name
+    """The strongest identity check (dev-notes/plans/lsp.md, tests): every name
     node's span, sliced out of the source, equals the name's own string —
     it proves the correlation paired the right raw token with the right
     transformed node."""

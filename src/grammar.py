@@ -375,7 +375,7 @@ class Grammar:
 
 
 def _wrap_recorder(recorder: PositionRecorder, transformer: Transformer) -> None:
-    """Re-wrap every callback create_transformer installed (docs/plans/lsp.md
+    """Re-wrap every callback create_transformer installed (dev-notes/plans/lsp.md
     L-1): one rule callback per Ast subclass of ast_models (camel_to_snake
     name; `at` classes inline-unpacked, `al` classes list-fed) plus the
     terminal callbacks from ToAst's class attributes (IDENT, INT, ...).

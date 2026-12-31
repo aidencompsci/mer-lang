@@ -1,4 +1,4 @@
-"""The LSP feature suite (docs/plans/lsp.md L-2/L-3, Tests).
+"""The LSP feature suite (dev-notes/plans/lsp.md L-2/L-3, Tests).
 
 Exercises the query core directly — no pygls import needed anywhere here,
 keeping the test dependency surface at zero (the handler layer is exercised
@@ -605,7 +605,7 @@ fn probe() {
     bdoc2 = build_document(URI, "fn broken() { let = }")
     check("sig help broken no-call -> None", signature_help(bdoc2, Position(0, 12)) is None)
 
-    # --- lambdas (docs/plans/lambdas.md) ------------------------------------
+    # --- lambdas (dev-notes/plans/lambdas.md) ------------------------------------
     LAMBDA = """fn apply(value: int, f: fn(int)int): f(value)
 
 fn main() {

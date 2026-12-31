@@ -1,6 +1,6 @@
 """Desugar: typed rewrites between resolve and emit.
 
-Per docs/plans/codegen.md, desugar rewrites match to if-chains, expands
+Per dev-notes/plans/codegen.md, desugar rewrites match to if-chains, expands
 compound assignment, and flattens dot chains *before* emission. The v1
 Python backend inlines these three instead:
 

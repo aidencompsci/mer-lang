@@ -246,7 +246,7 @@ def _hoist_def(
 def hoist_stmt(ctx: EmitContext, node: Ast) -> str:
     """Hoist a statement-shaped node (assignment, for, block, ...) into a
     named function and return the call expression for use in expression
-    position (docs/plans/codegen.md: hoisting, always)."""
+    position (dev-notes/plans/codegen.md: hoisting, always)."""
     return _hoist_def(
         ctx,
         "block",

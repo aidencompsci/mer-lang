@@ -4,7 +4,7 @@ every name in the tree, what it is and where it came from.
 The walk fills a private mutable accumulator that is frozen into a
 ResolvedModule at the end. Side-maps are keyed by id(node); they are valid
 only for the exact tree walked — one parse, one resolve, one desugar, one
-emit, in that order, on the same objects (see docs/plans/codegen.md).
+emit, in that order, on the same objects (see dev-notes/plans/codegen.md).
 
 Unbound names are recorded in `errors` and the walk continues: the example
 corpus freely references names it never defines, so the resolver reports

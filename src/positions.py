@@ -5,7 +5,7 @@ dataclass nodes. They must NOT be dataclass fields on the nodes — fields are
 grammar symbols, and get_class_fields would reflect them into the grammar —
 so they live in a side-map keyed by id(node), the house pattern.
 
-The correlation (docs/plans/lsp.md L-1): Lark does not populate `Tree.meta`
+The correlation (dev-notes/plans/lsp.md L-1): Lark does not populate `Tree.meta`
 for LALR parses (the Meta object stays `empty` unless the parser is built
 with `propagate_positions=True`), so spans are derived bottom-up instead: a
 terminal's span is its own token coordinates, and a tree node's span is the

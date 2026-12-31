@@ -173,7 +173,7 @@ without server-declared triggers, adding `["(", ","]` to
 ```
 src/lsp/queries.py     # + SignatureHint, signature_help(doc, pos)
 src/lsp/server.py      # + TEXT_DOCUMENT_SIGNATURE_HELP handler
-docs/lsp-features.md   # checkbox flips when it lands
+dev-notes/lsp-features.md   # checkbox flips when it lands
 ```
 
 No changes to `infer.py`, `types.py`, `documents.py`, the corpus, or
@@ -225,7 +225,7 @@ byte-identical; zero corpus churn.
   above.
 - **SH-2 — Server wiring.** ✅ Done. `TEXT_DOCUMENT_SIGNATURE_HELP`
   handler (plain sync — no server→client request), `SignatureHint` →
-  lsprotocol translation, smoke round-trip. `docs/lsp-features.md`
+  lsprotocol translation, smoke round-trip. `dev-notes/lsp-features.md`
   checkbox flips with it.
 
 ## Decisions register

@@ -121,7 +121,7 @@ get wrong, which is the point of the whole-document rebuild stance.
 src/lsp/queries.py     # + type_diagnostics(doc) -> list[tuple[Span, str]]
 src/lsp/server.py      # + flag state, _read_diagnostics_flag(ls),
                        #   _publish(ls, uri), WORKSPACE_DID_CHANGE_CONFIGURATION
-docs/lsp-features.md   # checkbox flips when it lands
+dev-notes/lsp-features.md   # checkbox flips when it lands
 ```
 
 No changes to `infer.py`, `documents.py`, the corpus, or any golden.

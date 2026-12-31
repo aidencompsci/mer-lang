@@ -27,7 +27,7 @@ def parse_file(filename: str) -> Start:
 
 
 def parse_string_with_positions(string: str) -> tuple[Start, PositionMap]:
-    """The LSP path (docs/plans/lsp.md L-1): same parse as parse_string,
+    """The LSP path (dev-notes/plans/lsp.md L-1): same parse as parse_string,
     plus the id(node) -> Span side-map for every constructed node."""
     return get_grammer().parse_with_positions(string)
 

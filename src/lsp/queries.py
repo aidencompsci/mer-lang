@@ -1,4 +1,4 @@
-"""The LSP query core (docs/plans/lsp.md L-2).
+"""The LSP query core (dev-notes/plans/lsp.md L-2).
 
 All feature logic lives here so it is testable without pygls attached; the
 server handlers stay one-liners. Everything reads the document's side-maps —
@@ -358,7 +358,7 @@ def references_of(doc: Document, sym: Symbol) -> list[Span]:
 
 def type_diagnostics(doc: Document) -> list[tuple[Span, str]]:
     """(span, message) per recorded type error, sorted by position — the
-    diagnostic set for TI-5 (docs/plans/diagnostics.md). All of
+    diagnostic set for TI-5 (dev-notes/plans/diagnostics.md). All of
     `typed.type_errors`, unfiltered (decision #7: the corpus audit found
     only real errors, so no suppression list); the empty document answers
     [] without raising (the placeholder contract). `err()` records by
@@ -514,7 +514,7 @@ def _free_methods_of(doc: Document, type_name: str) -> list[str]:
 @dataclass(frozen=True)
 class SignatureHint:
     """One call's declared signature, as the editor renders it (SH-1,
-    docs/plans/signature-help.md): the full label, per-parameter labels
+    dev-notes/plans/signature-help.md): the full label, per-parameter labels
     for highlighting, and the index of the parameter the cursor sits in
     (None past the last — over-arity is the diagnostics flag's business,
     not signature help's)."""

@@ -29,7 +29,7 @@ def get_all_files(filter_non_number: bool = True) -> list[Path]:
 def infer_all_files():
     """Every example must run the full parse -> resolve -> infer without
     crashing, and infer *something* (at least one non-Unknown entry) when
-    the file has a typed construct (docs/plans/type-inference.md)."""
+    the file has a typed construct (dev-notes/plans/type-inference.md)."""
     filenames = get_all_files()
     all_failed: list[tuple[int, Exception]] = []
     for i, filename in enumerate(filenames):
@@ -126,7 +126,7 @@ CASES = [
         "other",
         "?",
     ),
-    # lambdas (docs/plans/lambdas.md): bare parameters are Unknown, the body's
+    # lambdas (dev-notes/plans/lambdas.md): bare parameters are Unknown, the body's
     # last expression is the return, and let-bound lambdas are callable
     ("", "let f = fn x: 42", "f", "fn(?) int"),
     ("", 'let g = fn: "hi"', "g", "fn() string"),
