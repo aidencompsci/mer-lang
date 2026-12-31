@@ -1,5 +1,5 @@
 use "math"
-const alias = use "math"
+use "math" as alias
 
 fn main() {
     print(math.floor(3.7))

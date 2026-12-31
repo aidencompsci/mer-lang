@@ -28,16 +28,30 @@ from src.codegen.context import (
 
 
 @dataclass
+class UseAlias(at, EmitsCode):
+    """The `as alias` clause of a `use` statement."""
+
+    as_ = "as"
+    name: Ident
+
+    def emit_code(self, ctx: EmitContext) -> str:
+        return ""
+
+
+@dataclass
 class UseStatement(at, EmitsCode):
-    """`use "pyray"` — import a Python module. `:` separates path segments
-    (`"core:fmt"` -> `core.fmt`, Python's package separator); the module is
-    bound in module scope under its last segment."""
+    """`use "pyray"` or `use "pyray" as rl` — import a Python module. `:`
+    separates path segments (`"core:fmt"` -> `core.fmt`, Python's package
+    separator); without `as`, the module is bound under its last segment."""
 
     use_ = "use"
     path: String
+    alias: UseAlias | None = None
 
     def module_and_name(self) -> tuple[str, str]:
         module = str(self.path)[1:-1].replace(":", ".")
+        if self.alias is not None:
+            return module, str(self.alias.name)
         return module, module.rsplit(".", 1)[-1]
 
     def emit_code(self, ctx: EmitContext) -> str:
@@ -49,20 +63,6 @@ class UseStatement(at, EmitsCode):
 
 
 @dataclass
-class ConstUseStatement(at, EmitsCode):
-    """`const alias = use "pyray"` — import bound to an explicit name."""
-
-    const = "const"
-    name: Ident
-    eq: Literals["="]
-    use_: UseStatement
-
-    def emit_code(self, ctx: EmitContext) -> str:
-        module, _ = self.use_.module_and_name()
-        return f"import {module} as {ctx.mangled(self.name)}"
-
-
-@dataclass
 class Start(at, al, EmitsCode):
     start: list[
         FunctionDefinition
@@ -70,7 +70,6 @@ class Start(at, al, EmitsCode):
         | TypeDefinitionTag
         | TypeDefinitionAlias
         | UseStatement
-        | ConstUseStatement
     ]
 
     def emit_code(self, ctx: EmitContext) -> str:

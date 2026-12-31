@@ -3,7 +3,7 @@ let x,y = 1, 2
 
 ## Importing
 use "core:fmt"
-const foo = use "core:fmt"
+use "core:fmt" as foo
 
 
 const rl = extern "go:github.com/raylib.etc" {

@@ -129,7 +129,7 @@ already walks annotations for shape; this reads the same nodes for
 | annotation | type |
 |---|---|
 | `RawTypeAnnotation` `User` | `TypeRef(User symbol)` if module-defined; a primitive name (`int`, `string`, …) → `Primitive`; anything else → `Unknown` (bare names never reach into imported Python modules — `Vector2` is not in scope after `use "pyray"`) |
-| `QualifiedTypeAnnotation` `pyray.Vector2` | leading name must resolve to a `use` module binding in scope (including `const alias = use ...`), and the class to a class exported by that Python module → `ExternalType(module, name)`; otherwise `Unknown` |
+| `QualifiedTypeAnnotation` `pyray.Vector2` | leading name must resolve to a `use` module binding in scope (including `use "..." as alias`), and the class to a class exported by that Python module → `ExternalType(module, name)`; otherwise `Unknown` |
 | `ListTypeAnnotation` `[T]` | `ListType(annotation_to_type(T))` — same for Set/Map/Tuple |
 | `FunctionTypeAnnotation` | `FuncType(...)` |
 | `TypeTypeAnnotation` (type-of-type) | `Unknown` in v1 |

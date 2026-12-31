@@ -463,7 +463,7 @@ def _name_to_type(acc: _Acc, name_node) -> TypeExpr:
 
 def _qualified_name_to_type(acc: _Acc, ann: QualifiedTypeAnnotation) -> TypeExpr:
     """`module.Class` in annotation position: the module segment must be a
-    `use` binding in scope (including `const alias = use ...`), and the
+    `use` binding in scope (including `use "..." as alias`), and the
     class must be exported by that Python module."""
     module_sym = acc.module_scope.lookup(str(ann.module))
     if (
@@ -534,7 +534,7 @@ def infer(module, resolved: ResolvedModule) -> TypedModule:
                 fn_sym.type_ = _fn_signature(acc, item)
         elif isinstance(item, (TypeDefinition, TypeDefinitionTag, TypeDefinitionAlias)):
             _collect_type_definition(acc, item)
-        # import statements (`use` / `const ... = use`) define module
+        # import statements (`use` / `use ... as ...`) define module
         # symbols with no type to collect; skip them
 
     for item in module.start:

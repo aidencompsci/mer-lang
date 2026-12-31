@@ -82,7 +82,7 @@ def run_checks() -> bool:
     # --- hover on member accesses -----------------------------------------
     HOVER = """# comments are ignored by the parser
 use "pyray"
-const rl = use "pyray"
+use "pyray" as rl
 use "math"
 type User {
   age: int,
@@ -142,7 +142,7 @@ fn probe() {
         "Color: class" in (hover_markup(hdoc, member_position(HOVER, "pyray.Color")) or ""),
     )
     check(
-        "hover const alias rl.init_window shows signature",
+        "hover use alias rl.init_window shows signature",
         "init_window(width: int, height: int, title: str) -> None"
         in (hover_markup(hdoc, member_position(HOVER, "rl.init_window")) or ""),
     )
@@ -291,8 +291,8 @@ fn probe() {
             )
         ),
     )
-    rl_comps = module_completions('const rl = use "pyray"', "rl")
-    check("const alias rl. completes pyray members", rl_comps == pyray_comps)
+    rl_comps = module_completions('use "pyray" as rl', "rl")
+    check("use alias rl. completes pyray members", rl_comps == pyray_comps)
     math_comps = module_completions('use "math"', "math")
     check(
         "math. completes builtin members",
