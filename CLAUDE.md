@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A Python implementation of **mer**, a programming language whose canonical domain is `mer-lang.dev`. The AST dataclasses double as the grammar definition. The Lark grammar is not written by hand — it is generated (in `./src/grammar.py`) by reflecting over pydantic dataclasses (in `./src/ast_models.py`).
 
-`mylang` is the legacy placeholder name; it survives in the corpus file extension (`.mylang`), package metadata, and generated identifiers (`__mylang_*`).
+`mylang` is the legacy placeholder name; it survives in package metadata and generated identifiers (`__mylang_*`).
 
 ## Commands
 
@@ -14,7 +14,7 @@ A Python implementation of **mer**, a programming language whose canonical domai
 make test           # parse every numbered file in tests/examples/ and report pass %
 make grammar-print  # print the generated Lark grammar string
 make test-grammar   # build the grammar, verify it compiles
-make parse <file>   # pretty-print the parse result for a .mylang file
+make parse <file>   # pretty-print the parse result for a .mer file
 ```
 
 All commands run via `uv` with `PYTHONPATH=.` (see the Makefile); no separate install step is needed. Requires Python >= 3.14 (uses PEP 695 generics, `annotationlib`).

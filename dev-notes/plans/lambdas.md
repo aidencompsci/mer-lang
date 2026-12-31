@@ -2,7 +2,7 @@
 
 Status: **implemented** — grammar/AST, resolver scoping, inference,
 codegen, LSP queries, and the `043_lambdas` corpus example all landed.
-Implements the whiteboard item `everything.mylang:135-136`:
+Implements the whiteboard item `everything.mer:135-136`:
 
 ```
 fn abc: ... or fn abc { ... }
@@ -153,7 +153,7 @@ No new query types are needed; existing side-maps make most of it work:
 
 ## Tests
 
-- New `tests/examples/043_lambdas.mylang` plus `.out.expected` and
+- New `tests/examples/043_lambdas.mer` plus `.out.expected` and
   `.py.expected`: single-expression body, block body, multiple parameters,
   zero parameters, closure capture, higher-order use, nested lambdas,
   and execution output.

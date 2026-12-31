@@ -18,7 +18,7 @@ def get_all_files(filter_non_number: bool = True) -> list[Path]:
     path = Path(__file__).parent / "examples"
     filenames: list[Path] = []
     for filename in os.listdir(path):
-        if not filename.endswith(".mylang"):
+        if not filename.endswith(".mer"):
             continue
         subpath = path / Path(filename)
         if filter_non_number and is_numbered(filename) or not filter_non_number:

@@ -36,7 +36,7 @@ fn probe() {
 }
 """
 
-URI = "file:///probe.mylang"
+URI = "file:///probe.mer"
 
 
 def positions_of(source: str, name: str) -> list[Position]:

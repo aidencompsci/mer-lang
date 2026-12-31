@@ -29,9 +29,9 @@ What that set contains today, exactly two error sites:
 
 ## The corpus audit (why the flag is load-bearing)
 
-Audited 2026-12-05: the entire corpus (`tests/examples/*.mylang`)
+Audited 2026-12-05: the entire corpus (`tests/examples/*.mer`)
 through `parse → resolve → infer` fires **3 type errors, all in
-`017_function_calls.mylang`** — `other()` called with 1 and 15
+`017_function_calls.mer`** — `other()` called with 1 and 15
 arguments. These are *deliberate*: 017 is the syntax-torture file, and
 the errors are true (the calls really are arity-wrong).
 

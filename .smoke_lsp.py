@@ -91,7 +91,7 @@ def notify(method, params):
 
 
 next_id = 0
-URI = "file:///probe.mylang"
+URI = "file:///probe.mer"
 PUBLISHED = []  # textDocument/publishDiagnostics params seen on the wire
 
 # --- initialize ---
@@ -117,7 +117,7 @@ def lcp(text, needle, line_offset=0, after=False):
 
 
 # --- open, hover works ---
-notify("textDocument/didOpen", {"textDocument": {"uri": URI, "languageId": "mylang", "version": 1, "text": SRC}})
+notify("textDocument/didOpen", {"textDocument": {"uri": URI, "languageId": "mer", "version": 1, "text": SRC}})
 r = request("textDocument/hover", {"textDocument": {"uri": URI}, "position": dict(zip(("line", "character"), lcp(SRC, "user.get_age()")))})
 assert r["result"] is not None, "hover after open"
 print("hover after open: ok ->", r["result"]["contents"]["value"].splitlines()[1])

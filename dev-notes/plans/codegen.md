@@ -64,7 +64,7 @@ src/
   cli_codegen.py           # mirrors cli_parsing.py
 tests/
   compile_all_examples.py  # mirrors parse_all_examples.py
-  examples/*.mylang        # existing corpus
+  examples/*.mer        # existing corpus
   examples/*.expected       # expected stdout; absent ⇒ compile-only, don't run
 ```
 
@@ -262,7 +262,7 @@ call: `a %% b` → `__mylang_irem(a, b)`.
 | `TypeDefinition` | class with `__init__` |
 | `TypeDefinitionTag` | base class + one variant class per `TagBodyVariant` |
 | `TypeDefinitionAlias` | class alias / `TypeAlias`-style assignment |
-| `UseStatement` | Python imports: `use "pyray"` → `import pyray` (`:` in the path maps to `.`, the last segment is the bound name: `"core:fmt"` → `import core.fmt as fmt`); `use "pyray" as alias` → `import pyray as alias`; binds a module symbol (`SymbolKind.MODULE`) in module scope. `extern` blocks from `everything.mylang` are not implemented — the Python backend imports Python packages (e.g. `use "pyray"` from the `raylib` PyPI package) directly |
+| `UseStatement` | Python imports: `use "pyray"` → `import pyray` (`:` in the path maps to `.`, the last segment is the bound name: `"core:fmt"` → `import core.fmt as fmt`); `use "pyray" as alias` → `import pyray as alias`; binds a module symbol (`SymbolKind.MODULE`) in module scope. `extern` blocks from `everything.mer` are not implemented — the Python backend imports Python packages (e.g. `use "pyray"` from the `raylib` PyPI package) directly |
 | `ExpressionBodyBlock` | expression sequence: last expr is the value |
 | `IfExpression` / continuations | conditional expression / `if`-`elif` |
 | `ForExpression` | loop over an iterable, or while a `bool` condition is truthy (runtime dispatch in `__mylang_each`: the condition is passed as a thunk so a bool condition is re-evaluated each round, while an iterable is evaluated once and iterated directly); the expression's value is the last value of the body across all iterations, typed `T \| None` because the loop may run zero times (**settled**). Emission: temp accumulator initialized to `None`, body result assigned each iteration, temp is the value. `for` is the only loop keyword — there is no `while` keyword and none will be added (decisions register #7) |
@@ -319,7 +319,7 @@ compile:
 	PYTHONPATH=. uv run src/cli_codegen.py $(filter-out $@,$(MAKECMDGOALS))
 ```
 
-`make compile file.mylang` prints generated Python. A `make run` variant
+`make compile file.mer` prints generated Python. A `make run` variant
 (compile + exec) once basic programs work.
 
 ## Tests
@@ -334,7 +334,7 @@ iterate `tests/examples/`, and per file:
   `.expected`, so the corpus grows with the language, and `.expected` files
   double as the semantic regression suite the LSP will eventually lean on.
 
-`everything.mylang` (repo root) is the natural first full .expected target
+`everything.mer` (repo root) is the natural first full .expected target
 once coverage is broad.
 
 ## LSP readiness
@@ -381,7 +381,7 @@ green, plus the new compile suite where noted.
   `027`–`030`. Also lands the resolver's reserved-name rule (definitions
   starting `__mylang_` are rejected) so the first helper can't collide.
 - **M6 — Control flow + collections.** `if`/`elif`, `for`, list/set/map
-  literals and annotations. Remaining examples; `everything.mylang.expected`.
+  literals and annotations. Remaining examples; `everything.mer.expected`.
 - **M7 — positions.py real implementation** (LSP groundwork, can land any
   time after M2; correlation work is independent of emit coverage).
 
