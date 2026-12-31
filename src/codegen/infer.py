@@ -77,6 +77,7 @@ from src.codegen.types import (
     ListType,
     MapType,
     MaybeType,
+    ModuleType,
     Primitive,
     SetType,
     TupleType,
@@ -324,6 +325,10 @@ def _type_of(acc: _Acc, node) -> TypeExpr:
             # a type name in value position (constructor / classmethod
             # receiver): its "value" is the type itself
             return TypeRef(sym)
+        if sym.kind is SymbolKind.MODULE:
+            # imported Python module (`use "pyray"`): typed so the LSP
+            # can complete members after `pyray.`
+            return ModuleType(sym.module or sym.name)
         return sym.type_ if sym.type_ is not None else UNKNOWN
 
     # -- wrappers: the inner expression's type -------------------------------

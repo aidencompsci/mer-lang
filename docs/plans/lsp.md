@@ -17,8 +17,9 @@ A language server over `parse → correlate → resolve → infer`, answering:
 
 - **hover** on a name → `name: Type` (`user: User`, `double: fn(int) int`);
   on any expression → its inferred type
-- **member completion** after `.` → the receiver type's fields + methods
-  (or the FREE methods for a primitive receiver)
+- **member completion** after `.` → the receiver type's fields + methods,
+  the FREE methods for a primitive receiver, or the public members of an
+  imported Python module (`use "pyray"` → `pyray.`)
 - **go-to-definition** on a name → the source location of its defining
   symbol
 - **find references** on a name → every source location that resolves to
@@ -239,7 +240,7 @@ identifier-list completion stays deferred).
 | feature | reads | notes |
 |---|---|---|
 | hover | `references` *or* `definitions` → `symbol.type_` (kind as fallback); else `expr_types[id(node)]` | `format_type`; `Unknown` renders as kind-only / no hover |
-| member completion | repaired prefix-parse; receiver = innermost typed expr ending at the `.` → `typed.field_types` + `resolved.methods` (`INSTANCE` + `CLASS`; FREE only for primitive receivers) | `TypeRef` → definition's fields + methods; `Primitive` → FREE methods named for that primitive; anything else → `[]` |
+| member completion | repaired prefix-parse; receiver = innermost typed expr ending at the `.` → `typed.field_types` + `resolved.methods` (`INSTANCE` + `CLASS`; FREE only for primitive receivers) | `TypeRef` → definition's fields + methods; `Primitive` → FREE methods named for that primitive; `ModuleType` → the module's public names (`modules.py`: `.pyi` stub/source AST on `sys.path`, cached; runtime `dir()` only for builtin/frozen/extension modules, output captured); anything else → `[]` |
 | go-to-definition | `symbol_at` → its `Symbol` → `Symbol.node`'s span | works from definition sites too (both maps consulted) |
 | references | every name node whose `symbol_at` result `is` the symbol | definition site included (LSP convention) |
 
@@ -263,6 +264,7 @@ src/
     documents.py          # Document, build_document, DocumentStore
     queries.py            # node_at, symbol_at, hover_markup,
                           # definition_location, references_of, member_completions
+    modules.py            # external Python module members for `pyray.`
     server.py             # LanguageServer + @feature handlers, stdio entry
 tests/
   positions_test.py       # the L-1 checkpoint suite
@@ -360,6 +362,7 @@ same as every prior milestone.
 | 5 | Diagnostics | Not wired here — TI-5, behind a `workspace/configuration` flag, unchanged from the type-inference plan |
 | 6 | Hover markup | Markdown fence (` ```mylang `), source text + type |
 | 7 | Tests | Two new suites, zero corpus/golden churn, zero new test dependencies |
+| 8 | External-module member completion | `ModuleType` (infer) + static `.pyi`/`.py` AST lookup via `modules.py`, cached; no module execution when a readable file exists. Builtin/frozen/extension fallback imports with stdout/stderr captured; failures yield `[]` |
 
 These follow the register conventions of the two parent plans: settled
 for v1, revisitable — #2 and #3 especially are expected to change if

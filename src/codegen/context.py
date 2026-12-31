@@ -34,6 +34,9 @@ class Symbol:
     # annotation because types.py imports this module for Symbol — the
     # name resolves only under TYPE_CHECKING below.
     type_: "TypeExpr | None" = None
+    # for MODULE symbols: the dotted Python module path from the use
+    # statement (`use "core:fmt"` -> "core.fmt"); None otherwise
+    module: str | None = None
 
 
 @dataclass

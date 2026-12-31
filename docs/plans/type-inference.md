@@ -82,6 +82,10 @@ class TypeRef(TypeExpr):
     symbol: Symbol                    # TYPE / TYPE_TAG / TYPE_ALIAS
 
 @dataclass(frozen=True)
+class ModuleType(TypeExpr):
+    module: str                       # dotted Python path (`use "pyray"` -> "pyray")
+
+@dataclass(frozen=True)
 class ListType(TypeExpr):  elem: TypeExpr
 class SetType(TypeExpr):   elem: TypeExpr
 class MapType(TypeExpr):   key: TypeExpr; value: TypeExpr
@@ -158,7 +162,7 @@ inferred).
 | construct | type |
 |---|---|
 | `Primitives` `10` / `1.5` / `"s"` / `true` | `Primitive(int / float / string / bool)` |
-| `Ident` / `FcallIdent` / `StructInitIdent` | referenced symbol's `type_` (functions → their `FuncType`) |
+| `Ident` / `FcallIdent` / `StructInitIdent` | referenced symbol's `type_` (functions → their `FuncType`); a `use` import binding (MODULE symbol) → `ModuleType(module path)` |
 | `TypeInitializationExpression` `User{...}` | `TypeRef(User)`; variant init → `TypeRef(tag base)`; alias → its target if representable, else `Unknown` |
 | `FunctionCallExpression` `f(args)` | callee `FuncType.ret`; non-function callee / no signature → `Unknown` |
 | `VarDeclaration` `let x = e` | type of `e` binds to every bound ident's symbol; destructuring of a `TupleType` binds element-wise, otherwise each ident gets `Unknown` (never the whole-RHS type — `let a, b = pair` must not claim both are the pair) |

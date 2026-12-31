@@ -18,6 +18,7 @@ from src.codegen.context import ResolvedModule, Scope, Symbol, SymbolKind
 from src.codegen.infer import TypedModule
 from src.codegen.types import (
     FuncType,
+    ModuleType,
     Primitive,
     TypeRef,
     TypeExpr,
@@ -25,6 +26,7 @@ from src.codegen.types import (
     format_type,
 )
 from src.lsp.documents import Document, build_document
+from src.lsp.modules import module_members
 from src.positions import Position, PositionMap, Span
 
 NAME_CLASSES = (Ident, FcallIdent, StructInitIdent)
@@ -277,6 +279,8 @@ def _members_of(doc: Document, t: TypeExpr) -> list[str]:
         return list(_fields_of(doc, t.symbol)) + _methods_of(doc, t.symbol)
     if isinstance(t, Primitive):
         return _free_methods_of(doc, t)
+    if isinstance(t, ModuleType):
+        return list(module_members(t.module))
     return []
 
 

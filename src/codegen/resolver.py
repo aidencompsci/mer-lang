@@ -116,7 +116,7 @@ def resolve(module) -> ResolvedModule:
         elif isinstance(item, UseStatement):
             # `use "pyray"`: the module binds under its last path segment;
             # the statement itself is the definition site (no name token)
-            _, name = item.module_and_name()
+            module_path, name = item.module_and_name()
             acc.module.declare(
                 Symbol(
                     name=name,
@@ -124,11 +124,13 @@ def resolve(module) -> ResolvedModule:
                     scope=acc.module,
                     node=item,
                     py_name=name,
+                    module=module_path,
                 )
             )
         elif isinstance(item, ConstUseStatement):
             # `const rl = use "pyray"`: the alias binds the module
-            acc.bind(item.name, SymbolKind.MODULE, acc.module, defining=item)
+            sym = acc.bind(item.name, SymbolKind.MODULE, acc.module, defining=item)
+            sym.module = item.use_.module_and_name()[0]
 
     # --- method attachment: a module-level fn whose first arg is `self: T`
     # is an instance method of T; `type: T` is a classmethod (the type

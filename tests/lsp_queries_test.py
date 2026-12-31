@@ -126,6 +126,39 @@ def run_checks() -> bool:
     comps = member_completions(edoc, Position(10, dot))
     check("mid-typing empty after dot", comps == ["age", "get_age"])
 
+    # --- external module completion ---------------------------------------
+    def module_completions(prefix: str, receiver: str) -> list[str]:
+        source = f'{prefix}\nfn probe() {{\n  {receiver}.\n}}\n'
+        mdoc = build_document(URI, source)
+        line = source.split("\n")[2]
+        return member_completions(mdoc, Position(2, line.rindex(".") + 1))
+
+    pyray_comps = module_completions('use "pyray"', "pyray")
+    check(
+        "pyray. completes stub members",
+        all(
+            name in pyray_comps
+            for name in (
+                "init_window",
+                "begin_drawing",
+                "window_should_close",
+                "RAYWHITE",
+                "Color",
+            )
+        ),
+    )
+    rl_comps = module_completions('const rl = use "pyray"', "rl")
+    check("const alias rl. completes pyray members", rl_comps == pyray_comps)
+    math_comps = module_completions('use "math"', "math")
+    check(
+        "math. completes builtin members",
+        all(name in math_comps for name in ("floor", "ceil", "sqrt", "pi")),
+    )
+    check(
+        "missing module completion -> []",
+        module_completions('use "no_such_module_mylang"', "no_such_module_mylang") == [],
+    )
+
     # --- diagnostics (TI-5 query core) ---------------------------------------
     check("clean probe has no diagnostics", type_diagnostics(doc) == [])
 

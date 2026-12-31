@@ -36,6 +36,11 @@ class TypeRef(TypeExpr):
 
 
 @dataclass(frozen=True)
+class ModuleType(TypeExpr):
+    module: str  # dotted Python module path (`use "pyray"` -> "pyray")
+
+
+@dataclass(frozen=True)
 class ListType(TypeExpr):
     elem: TypeExpr
 
@@ -91,6 +96,8 @@ def format_type(t: TypeExpr) -> str:
         return t.name
     if isinstance(t, TypeRef):
         return t.symbol.name
+    if isinstance(t, ModuleType):
+        return "module"
     if isinstance(t, ListType):
         return f"[{format_type(t.elem)}]"
     if isinstance(t, SetType):
