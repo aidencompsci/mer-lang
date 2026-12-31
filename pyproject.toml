@@ -9,5 +9,7 @@ dependencies = [
     "lsprotocol>=2025.0.0",
     "pydantic>=2.13.5",
     "pygls>=2.1.1",
+    # Uses the SDL backend (raylib_sdl), which renders 1:1 without the
+    # fractional-scaling issues of the native Wayland GLFW wheel.
     "raylib_sdl>=6.2.0.0",
 ]
