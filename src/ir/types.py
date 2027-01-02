@@ -98,6 +98,14 @@ class TypeVarT(IType):
     name: str
 
 
+@dataclass(frozen=True)
+class ExternalT(IType):
+    """A type owned by an external/host module, e.g. ``pyray.Vector2``."""
+
+    module: str
+    name: str
+
+
 UNIT = UnitT()
 UNKNOWN = UnknownT()
 I32 = Prim("i32")
@@ -369,6 +377,10 @@ def type_key(t: IType) -> str:
         return f"chan_{type_key(t.elem)}"
     if isinstance(t, TypeVarT):
         return f"tv_{t.name}"
+    if isinstance(t, ExternalT):
+        mod = "".join(c if c.isalnum() or c == "_" else "_" for c in t.module)
+        name = "".join(c if c.isalnum() or c == "_" else "_" for c in t.name)
+        return f"ext_{mod}_{name}"
     return "unknown"
 
 
@@ -404,4 +416,6 @@ def format_type(t: IType) -> str:
         return f"chan[{format_type(t.elem)}]"
     if isinstance(t, TypeVarT):
         return t.name
+    if isinstance(t, ExternalT):
+        return f"{t.module}.{t.name}"
     return "?"

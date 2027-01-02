@@ -10,6 +10,7 @@ temporary directory and executes it with ``node`` (for js) or ``go run``
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -40,16 +41,41 @@ def main(*args: str) -> int:
 
     with tempfile.TemporaryDirectory(prefix="mer_target_") as tmp:
         tmpdir = Path(tmp)
-        if target == "js":
-            out = tmpdir / "main.mjs"
-            out.write_text(code, encoding="utf-8")
-            cmd = ["node", str(out)]
-        else:
-            out = tmpdir / "main.go"
-            out.write_text(code, encoding="utf-8")
-            cmd = ["go", "run", "main.go"]
         try:
-            result = subprocess.run(cmd, cwd=tmpdir, check=False)
+            if target == "js":
+                out = tmpdir / "main.mjs"
+                out.write_text(code, encoding="utf-8")
+                cmd = ["node", str(out)]
+                result = subprocess.run(cmd, cwd=tmpdir, check=False)
+            else:
+                out = tmpdir / "main.go"
+                out.write_text(code, encoding="utf-8")
+                env = os.environ.copy()
+                if "github.com/gen2brain/raylib-go/raylib" in code:
+                    (tmpdir / "go.mod").write_text(
+                        "module mer_program\n\n"
+                        "go 1.23\n\n"
+                        "require github.com/gen2brain/raylib-go/raylib v0.60.1\n\n"
+                        "require (\n"
+                        "\tgithub.com/ebitengine/purego v0.10.0 // indirect\n"
+                        "\tgithub.com/jupiterrider/ffi v0.7.0 // indirect\n"
+                        "\tgolang.org/x/exp v0.0.0-20240506185415-9bf2ced13842 // indirect\n"
+                        ")\n",
+                        encoding="utf-8",
+                    )
+                    # The purego build of raylib-go embeds the native library and
+                    # uses dlopen, so no C compiler / cgo is needed.
+                    env["CGO_ENABLED"] = "0"
+                    subprocess.run(
+                        ["go", "mod", "tidy"],
+                        cwd=tmpdir,
+                        env=env,
+                        check=False,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                    )
+                cmd = ["go", "run", "main.go"]
+                result = subprocess.run(cmd, cwd=tmpdir, env=env, check=False)
         except FileNotFoundError:
             tool = "node" if target == "js" else "go"
             print(f"{tool} not found on PATH", file=sys.stderr)

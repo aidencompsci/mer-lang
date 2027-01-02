@@ -64,18 +64,19 @@ fn init(): Game{
         lives: Lives{current: 3, total: 3}
     }
 
-fn update(game: Game) {
+fn update(self: Game) {
     let dt = rl.get_frame_time()
     let mouse = rl.get_mouse_position()
+    let survivors = self.boxes.slice(0, 0)
 
-    for game.boxes let box {
+    for self.boxes let box {
         box.lifetime += dt
 
         let box_size = get_box_size(
-            game.difficulty.start_size,
-            game.difficulty.max_size,
+            self.difficulty.start_size,
+            self.difficulty.max_size,
             box.lifetime,
-            game.difficulty.growth_rate
+            self.difficulty.growth_rate
         )
 
         let box_pos = box.get_position(box_size)
@@ -86,47 +87,44 @@ fn update(game: Game) {
 
         if collision {
             box.alive = false
-            game.points += int(get_points(
-                game.difficulty.start_size,
-                game.difficulty.max_size,
+            self.points += int(get_points(
+                self.difficulty.start_size,
+                self.difficulty.max_size,
                 box.lifetime,
-                game.difficulty.growth_rate
+                self.difficulty.growth_rate
             ))
         }
 
-        if box_size >= game.difficulty.max_size {
-            game.lives.current -= 1
+        if box_size >= self.difficulty.max_size {
+            self.lives.current -= 1
             box.alive = false
         }
-    }
 
-    let survivors = list[]
-    for game.boxes let box {
         if box.alive {
             survivors.append(box)
         }
     }
-    game.boxes = survivors
+    self.boxes = survivors
 
-    if len(game.boxes) < game.difficulty.box_limit {
-        for range(0, game.difficulty.spawn_attempts + 1) {
+    if len(self.boxes) < self.difficulty.box_limit {
+        for range(0, self.difficulty.spawn_attempts + 1) {
             let spawn_attempt = random.random()
-            if spawn_attempt < game.difficulty.spawn_rate {
-                game.boxes.insert(0, Box.random(rl.PURPLE))
+            if spawn_attempt < self.difficulty.spawn_rate {
+                self.boxes.insert(0, Box.random(rl.PURPLE))
             }
         }
     }
 }
 
-fn draw(game: Game) {
+fn draw(self: Game) {
     rl.clear_background(rl.RAYWHITE)
 
-    for game.boxes let box {
+    for self.boxes let box {
         let box_life_size = get_box_size(
-            game.difficulty.start_size,
-            game.difficulty.max_size,
+            self.difficulty.start_size,
+            self.difficulty.max_size,
             box.lifetime,
-            game.difficulty.growth_rate
+            self.difficulty.growth_rate
         )
 
         rl.draw_rectangle_v(
@@ -137,11 +135,11 @@ fn draw(game: Game) {
     }
 
     rl.draw_fps(12, 12)
-    rl.draw_text("Boxes: " + str(len(game.boxes)), 12, 12 + 20, 20, rl.DARKGRAY)
-    rl.draw_text("Points: " + str(game.points), 12, 12 + 40, 20, rl.DARKGRAY)
+    rl.draw_text("Boxes: " + str(len(self.boxes)), 12, 12 + 20, 20, rl.DARKGRAY)
+    rl.draw_text("Points: " + str(self.points), 12, 12 + 40, 20, rl.DARKGRAY)
 
-    for range(0, game.lives.total) let i {
-        let alive = i < game.lives.current
+    for range(0, self.lives.total) let i {
+        let alive = i < self.lives.current
         let xoff = (i * 22) + 20
         let yoff = 82
         rl.draw_circle(xoff, yoff, 10.0, rl.GRAY)
@@ -157,9 +155,9 @@ fn main() {
     let game = init()
 
     for not rl.window_should_close() {
-        update(game)
+        game.update()
         rl.begin_drawing()
-        draw(game)
+        game.draw()
         rl.end_drawing()
     }
 

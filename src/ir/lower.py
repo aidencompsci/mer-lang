@@ -77,10 +77,12 @@ from src.codegen.context import (
     SymbolKind,
 )
 from src.codegen.resolver import resolve
+from src.ir import hosts
 from src.ir import nodes as ir
 from src.ir.types import (
     BOOL,
     F32,
+    ExternalT,
     F64,
     FuncT,
     I32,
@@ -278,6 +280,8 @@ def expr_has_effect(e: ir.Expr) -> bool:
         return False
     if isinstance(e, (ir.CallUserExpr, ir.CallFuncExpr, ir.CallBuiltinExpr)):
         return True
+    if isinstance(e, (ir.HostCallExpr, ir.HostCtorExpr)):
+        return True
     if isinstance(e, ir.UnaryExpr):
         return expr_has_effect(e.operand)
     if isinstance(e, ir.BinaryExpr):
@@ -461,6 +465,14 @@ class Lowerer:
             return []
         return [str(g) for g in generics.generics.generics]
 
+    def _resolve_host_module(self, alias: str) -> str | None:
+        if hosts.is_host_module(alias):
+            return alias
+        sym = self._module_scope.lookup(alias)
+        if sym is not None and sym.kind is SymbolKind.MODULE:
+            return str(sym.module)
+        return None
+
     # ------------------------------------------------------- annotation -> type
 
     def annotation_to_type(self, ann, env: dict[str, IType]) -> IType:
@@ -486,7 +498,17 @@ class Lowerer:
         if isinstance(ann, RawTypeAnnotation):
             return self._type_name_to_type(str(ann.type), [], env)
         if isinstance(ann, QualifiedTypeAnnotation):
-            return UNKNOWN
+            module = self._resolve_host_module(str(ann.module))
+            if module is not None and hosts.host_type(module, str(ann.name)) is not None:
+                self.module.hosts.add(module)
+                return ExternalT(module, str(ann.name))
+            if module is not None:
+                raise _err(
+                    f"host module {module!r} has no type {str(ann.name)!r}"
+                )
+            raise _err(
+                f"qualified type {str(ann.module)}.{str(ann.name)} is not a supported host type"
+            )
         if isinstance(ann, ListTypeAnnotation):
             return ListT(self.annotation_to_type(ann.list_type, env))
         if isinstance(ann, SetTypeAnnotation):
@@ -647,6 +669,16 @@ class Lowerer:
                 locals_: dict[int, IType] = {}
                 self._bind_template_param_types(tmpl, env, locals_)
                 inferred = self._infer_body_type(tmpl.node.body, env, locals_)
+                # A loop/conditional whose body is unit has unit type; the
+                # Python-backend heritage wrapped loop values in `MaybeT`,
+                # which would incorrectly turn a unit function into `()?`.
+                while isinstance(inferred, MaybeT) and isinstance(
+                    inferred.inner, (UnitT, MaybeT)
+                ):
+                    if isinstance(inferred.inner, UnitT):
+                        inferred = inferred.inner
+                        break
+                    inferred = inferred.inner
                 if not isinstance(inferred, UnknownT) and inferred != tmpl.ret_type:
                     tmpl.ret_type = inferred
                     changed = True
@@ -1182,7 +1214,11 @@ class Lowerer:
         cur_type: IType | None = None
         type_marker = None
         if isinstance(start, Ident):
-            sym = self.resolved.references.get(id(start))
+            sym = self.resolved.references.get(id(start)) or self.resolved.definitions.get(id(start))
+            if sym is None:
+                sym = self._module_scope.lookup(str(start))
+            if sym is not None and sym.kind is SymbolKind.MODULE:
+                return self._type_of_host_chain(str(sym.module), node.chain, env, locals_)
             if sym is not None and sym.kind in (
                 SymbolKind.TYPE,
                 SymbolKind.TYPE_TAG,
@@ -1200,6 +1236,34 @@ class Lowerer:
         if type_marker is None:
             cur_type = self.type_of_ast(start, env, locals_)
         return self._type_of_chain_links(node.chain, cur_type, type_marker, env, locals_)
+
+    def _type_of_host_chain(self, module: str, chain, env, locals_) -> IType:
+        self.module.hosts.add(module)
+        item = chain.item.item
+        if isinstance(item, DotChainCallContinuation):
+            rt = self._type_of_host_call(module, item.call, env, locals_)
+            return self._type_of_chain_links(item.chain, rt, None, env, locals_)
+        if isinstance(item, FunctionCallExpression):
+            return self._type_of_host_call(module, item, env, locals_)
+        if isinstance(item, Ident):
+            return self._type_of_host_member(module, str(item))
+        return UNKNOWN
+
+    def _type_of_host_call(self, module: str, call, env, locals_) -> IType:
+        name = str(call.name)
+        ht = hosts.host_type(module, name)
+        if ht is not None and ht.ctor_params is not None:
+            return ExternalT(module, name)
+        fn = hosts.host_func(module, name)
+        if fn is not None:
+            return fn.ret
+        raise _err(f"host module {module!r} has no function or type {name!r}")
+
+    def _type_of_host_member(self, module: str, name: str) -> IType:
+        ct = hosts.host_const_type(module, name)
+        if ct is not None:
+            return ct
+        raise _err(f"host module {module!r} has no constant {name!r}")
 
     def _type_of_chain_links(self, chain, cur_type, type_marker, env, locals_) -> IType:
         item = chain.item.item
@@ -1223,6 +1287,13 @@ class Lowerer:
                 return self._struct_field_types(cur_type).get(field_name, UNKNOWN)
             except LowerError:
                 return UNKNOWN
+        if isinstance(cur_type, ExternalT):
+            ft = hosts.host_field_type(cur_type.module, cur_type.name, field_name)
+            if ft is None:
+                raise _err(
+                    f"type {cur_type.module}.{cur_type.name} has no field {field_name!r}"
+                )
+            return ft
         if isinstance(cur_type, MaybeT):
             return self._type_of_field_ast(cur_type.inner, field_name)
         return UNKNOWN
@@ -1306,7 +1377,7 @@ class Lowerer:
             e = recv.elem
             if name == "len":
                 return I32
-            if name in ("push", "insert", "reverse", "sort", "clear"):
+            if name in ("push", "append", "insert", "reverse", "sort", "clear"):
                 return UNIT
             if name in ("pop", "remove_at", "find"):
                 return MaybeT(e)
@@ -2622,6 +2693,13 @@ class Lowerer:
                     f"type {cur_type.base} has no field {field!r}"
                 )
             return ir.FieldGetExpr(ft, cur, field)
+        if isinstance(cur_type, ExternalT):
+            ft = hosts.host_field_type(cur_type.module, cur_type.name, field)
+            if ft is None:
+                raise _err(
+                    f"type {cur_type.module}.{cur_type.name} has no field {field!r}"
+                )
+            return ir.FieldGetExpr(ft, cur, field)
         if isinstance(cur_type, UnknownT):
             return ir.FieldGetExpr(UNKNOWN, cur, field)
         if isinstance(cur_type, MaybeT):
@@ -2638,6 +2716,10 @@ class Lowerer:
         start = self._unwrap_expr(node.start.expr)
         if isinstance(start, Ident):
             sym = self.resolved.references.get(id(start)) or self.resolved.definitions.get(id(start))
+            if sym is None:
+                sym = self._module_scope.lookup(str(start))
+            if sym is not None and sym.kind is SymbolKind.MODULE:
+                return self._lower_host_chain(str(sym.module), node.chain, ctx, expected)
             if sym is not None and sym.kind in (
                 SymbolKind.TYPE,
                 SymbolKind.TYPE_TAG,
@@ -2658,6 +2740,78 @@ class Lowerer:
         cur = self.lower_expr(start, ctx, None)
         cur = self.materialize(cur, ctx)
         return self._walk_chain(node.chain, cur, cur.type, ctx, expected)
+
+    def _lower_host_chain(
+        self, module: str, chain, ctx: LowerCtx, expected: IType | None
+    ) -> ir.Expr:
+        self.module.hosts.add(module)
+        item = chain.item.item
+        if isinstance(item, DotChainCallContinuation):
+            out = self._lower_host_call_node(module, item.call, ctx, None)
+            out = self.materialize(out, ctx)
+            return self._walk_chain(item.chain, out, out.type, ctx, expected)
+        if isinstance(item, FunctionCallExpression):
+            out = self._lower_host_call_node(module, item, ctx, expected)
+            if expected is not None:
+                out = self._coerce(out, expected, ctx)
+            return out
+        if isinstance(item, Ident):
+            ctype = hosts.host_const_type(module, str(item))
+            if ctype is None:
+                raise _err(
+                    f"host module {module!r} has no constant {str(item)!r}"
+                )
+            out = ir.HostConstExpr(ctype, module, str(item))
+            if expected is not None:
+                out = self._coerce(out, expected, ctx)
+            return out
+        raise _err(f"unsupported member access on host module {module!r}")
+
+    def _lower_host_call_node(
+        self,
+        module: str,
+        call: FunctionCallExpression,
+        ctx: LowerCtx,
+        expected: IType | None,
+    ) -> ir.Expr:
+        name = str(call.name)
+        source = self._call_arg_nodes(call)
+        if any(n is not None for n, _ in source):
+            raise _err(f"named arguments are not supported for host call {name!r}")
+        raw_args = [raw for _, raw in source]
+        ht = hosts.host_type(module, name)
+        if ht is not None and ht.ctor_params is not None:
+            params = list(ht.ctor_params)
+            if len(raw_args) != len(params):
+                raise _err(
+                    f"{module}.{name} takes {len(params)} arguments, got {len(raw_args)}"
+                )
+            args = self._lower_host_args(raw_args, params, ctx)
+            return ir.HostCtorExpr(ExternalT(module, name), module, name, args)
+        fn = hosts.host_func(module, name)
+        if fn is None:
+            raise _err(f"host module {module!r} has no function or type {name!r}")
+        params = list(fn.params)
+        if len(raw_args) != len(params):
+            raise _err(
+                f"{module}.{name} takes {len(params)} arguments, got {len(raw_args)}"
+            )
+        args = self._lower_host_args(raw_args, params, ctx)
+        return ir.HostCallExpr(fn.ret, module, name, args)
+
+    def _lower_host_args(
+        self,
+        raw_args: list,
+        params: list[IType],
+        ctx: LowerCtx,
+    ) -> list[ir.Expr]:
+        args: list[ir.Expr] = []
+        for raw, pt in zip(raw_args, params):
+            e = self.lower_expr(raw, ctx, pt)
+            e = self.materialize(e, ctx)
+            e = self._coerce(e, pt, ctx)
+            args.append(e)
+        return args
 
     def _lower_chain_from_class(
         self, base: str, chain, ctx: LowerCtx, expected: IType | None
@@ -2922,7 +3076,7 @@ class Lowerer:
             e = cur_type.elem
             if name == "len":
                 return self._mk_builtin(I32, "list_len", [cur], ctx, expected), I32
-            if name == "push":
+            if name in ("push", "append"):
                 args = self._bm_args(raw_args, [e], ctx, copy_value=True)
                 return self._mk_builtin(UNIT, "list_push", [cur, *args], ctx, expected), UNIT
             if name == "pop":

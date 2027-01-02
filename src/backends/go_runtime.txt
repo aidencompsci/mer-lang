@@ -2,13 +2,19 @@ package main
 
 import (
 	"math"
+	"math/rand"
 	"os"
 	"reflect"
 	"sort"
 	"strconv"
 	"strings"
 	"unicode/utf8"
+	// __MER_EXTRA_IMPORTS__
 )
+
+func __mer_random_float() float64 {
+	return rand.Float64()
+}
 
 // ---------------- maybe / error ----------------
 

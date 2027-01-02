@@ -572,3 +572,8 @@ function __mer_string_lower(s) { return s.toLowerCase(); }
 function __mer_string_repeat(s, n) { return n <= 0 ? "" : s.repeat(n); }
 function __mer_string_chars(s) { return Array.from(s); }
 
+
+// ---------------- host: random ----------------
+function __mer_random_float() {
+  return Math.random();
+}

@@ -223,6 +223,27 @@ Compiler commands: `make target <file> <js|go>` prints emitted code;
 - Tags are represented by a runtime `__merTag` value on Go rather than
   per-tag monomorphized structs.
 - Not implemented yet: concurrency/`chan` syntax and JS scheduler transform,
-  mer packages/platform lists, FFI bindings, Gio/raylib host bindings,
+  mer packages/platform lists, FFI bindings, Gio host bindings,
   standalone postfix `?` not attached to a chain, and indexing/slicing syntax
   (portable methods such as `.slice`/`.get` work).
+
+### Game host bindings (pyray / random)
+
+The portable game surface is `use "pyray"` (raylib subset) and
+`use "random"`. Signatures and external types live in `src/ir/hosts.py`; mer
+code sees `rl.Vector2`, `rl.Rectangle`, `rl.Color`, and the portable
+functions/constants (all typed in mer widths, with backend conversions at the
+boundary).
+
+- **Go**: maps directly to raylib-go (`rl.*`) with its purego backend
+  (`CGO_ENABLED=0`, no cgo). `target-run` writes a temporary `go.mod` pinning
+  `github.com/gen2brain/raylib-go/raylib v0.60.1` and runs `go mod tidy` before
+  `go run`.
+- **JS**: `src/backends/js_pyray.js` implements the same surface on WebGL
+  (solid triangles for rectangles/circles, cached 2D-canvas text textures),
+  with asynchronous frame yielding via `requestAnimationFrame` (Node/headless
+  falls back to no-op drawing and `setTimeout`, `MER_HEADLESS_FRAMES` controls
+  frame count).
+- `games/ninjaboard2.mer` runs on both targets. It was updated to the target
+  value semantics (box survivors rebuilt into a typed list per frame, methods
+  taking `self: Game`).

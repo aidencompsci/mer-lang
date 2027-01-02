@@ -80,6 +80,7 @@ class Module:
     funcs: list[FuncDef] = field(default_factory=list)
     arg_names: list[str] = field(default_factory=list)  # `@entrypoint` args
     entry: str | None = None  # IR name of `main`, if defined
+    hosts: set[str] = field(default_factory=set)  # external modules used
 
     def func_by_name(self) -> dict[str, FuncDef]:
         return {fn.name: fn for fn in self.funcs}
@@ -361,6 +362,32 @@ class MaybeNoneExpr(Expr):
 @dataclass
 class MaybeErrExpr(Expr):
     value: Expr
+
+
+@dataclass
+class HostCallExpr(Expr):
+    """Call into a portable host module, e.g. ``pyray.init_window(...)``."""
+
+    module: str
+    name: str
+    args: list[Expr]
+
+
+@dataclass
+class HostCtorExpr(Expr):
+    """Construct a host type value, e.g. ``pyray.Vector2(x, y)``."""
+
+    module: str
+    type_name: str
+    args: list[Expr]
+
+
+@dataclass
+class HostConstExpr(Expr):
+    """A constant exported by a host module, e.g. ``pyray.PURPLE``."""
+
+    module: str
+    name: str
 
 
 def is_unit(t: IType) -> bool:

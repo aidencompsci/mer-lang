@@ -6,10 +6,12 @@ import json
 import re
 from pathlib import Path
 
+from src.ir import hosts
 from src.ir import nodes as ir
 from src.ir.types import (
     FLOAT_NAMES,
     INT_NAMES,
+    ExternalT,
     FuncT,
     IterableT,
     ListT,
@@ -34,6 +36,7 @@ def _mono_name(base: str, args: tuple) -> str:
     return base + "__" + "__".join(type_key(a) for a in args)
 
 _RUNTIME_PATH = Path(__file__).with_name("js_runtime.js")
+_PYRAY_WRAPPER_PATH = Path(__file__).with_name("js_pyray.js")
 
 
 def _ident(name: str) -> str:
@@ -51,6 +54,7 @@ class JSEmitter:
         self.structs = {s.name: s for s in module.structs}
         self.tags = {t.name: t for t in module.tags}
         self.funcs = module.func_by_name()
+        self.in_async_entry = False
 
     # ------------------------------------------------------------ names
     def var(self, name: str) -> str:
@@ -73,6 +77,9 @@ class JSEmitter:
     def emit(self) -> str:
         runtime = _RUNTIME_PATH.read_text(encoding="utf-8")
         self.lines = runtime.rstrip().splitlines()
+        if "pyray" in self.module.hosts:
+            self.lines.append("")
+            self.lines.append(_PYRAY_WRAPPER_PATH.read_text(encoding="utf-8").rstrip())
         self.lines.append("")
         self.lines.append("// ---------------- user structs ----------------")
         for sd in self.module.structs:
@@ -84,7 +91,15 @@ class JSEmitter:
         if self.module.entry:
             self.lines.append("")
             self.lines.append(f"// entry")
-            self.lines.append(f"{self.func(self.module.entry)}();")
+            entry_fn = self.funcs.get(self.module.entry)
+            if (
+                entry_fn is not None
+                and entry_fn.is_entry
+                and "pyray" in self.module.hosts
+            ):
+                self.lines.append(f"await {self.func(self.module.entry)}();")
+            else:
+                self.lines.append(f"{self.func(self.module.entry)}();")
         return "\n".join(self.lines) + "\n"
 
     def emit_struct(self, sd: ir.StructDef) -> None:
@@ -119,8 +134,16 @@ class JSEmitter:
 
     def emit_func(self, fn: ir.FuncDef) -> None:
         params = ", ".join(self.var(p.name) for p in fn.params)
-        self.lines.append(f"function {self.func(fn.name)}({params}) {{")
+        is_async = (
+            fn.is_entry
+            and "pyray" in self.module.hosts
+        )
+        prefix = "async function" if is_async else "function"
+        self.lines.append(f"{prefix} {self.func(fn.name)}({params}) {{")
+        old_async = self.in_async_entry
+        self.in_async_entry = is_async
         self.emit_block(fn.body, 1)
+        self.in_async_entry = old_async
         self.lines.append("}")
         self.lines.append("")
 
@@ -159,6 +182,8 @@ class JSEmitter:
         elif isinstance(st, ir.LoopStmt):
             self.out(indent, "while (true) {")
             self.emit_block(st.body, indent + 1)
+            if self.in_async_entry:
+                self.out(indent + 1, "await __mer_pyray_yield();")
             self.out(indent, "}")
         elif isinstance(st, ir.ForEachStmt):
             self.emit_foreach(st, indent)
@@ -212,6 +237,8 @@ class JSEmitter:
         return code
 
     def emit_loop_bindings(self, st: ir.ForEachStmt, item: str, indent: int) -> None:
+        if not st.vars:
+            return
         if len(st.vars) == 1:
             name, vt = st.vars[0]
             val = self._copy_expr_for(item, st.elem_type)
@@ -301,6 +328,8 @@ class JSEmitter:
             return '["list", ' + self.type_desc(t.elem) + "]"
         if isinstance(t, FuncT):
             return '"fn"'
+        if isinstance(t, ExternalT):
+            return '"any"'
         return '"any"'
 
     def cast_code(self, inner: ir.Expr, target) -> str:
@@ -428,7 +457,39 @@ class JSEmitter:
             return "undefined"
         if isinstance(e, ir.MaybeErrExpr):
             return f"__mer_makeErr({self.expr(e.value)})"
+        if isinstance(e, ir.HostCallExpr):
+            return self.host_call(e)
+        if isinstance(e, ir.HostCtorExpr):
+            return self.host_ctor(e)
+        if isinstance(e, ir.HostConstExpr):
+            return self.host_const(e)
         raise TypeError(f"unknown expr {type(e).__name__}")
+
+    # ------------------------------------------------------------ host modules
+    def host_const(self, e: ir.HostConstExpr) -> str:
+        if e.module == "pyray" and e.name in hosts.PYRAY_COLORS:
+            r, g, b, a, _go = hosts.PYRAY_COLORS[e.name]
+            return f"__mer_pyray_color({r}, {g}, {b}, {a})"
+        raise TypeError(f"unsupported host constant {e.module}.{e.name}")
+
+    def host_ctor(self, e: ir.HostCtorExpr) -> str:
+        args = ", ".join(self.expr(a) for a in e.args)
+        if e.module == "pyray":
+            if e.type_name == "Vector2":
+                return f"__mer_pyray_new_Vector2({args})"
+            if e.type_name == "Rectangle":
+                return f"__mer_pyray_new_Rectangle({args})"
+            if e.type_name == "Color":
+                return f"__mer_pyray_new_Color({args})"
+        raise TypeError(f"unsupported host constructor {e.module}.{e.type_name}")
+
+    def host_call(self, e: ir.HostCallExpr) -> str:
+        args = ", ".join(self.expr(a) for a in e.args)
+        if e.module == "random" and e.name == "random":
+            return "__mer_random_float()"
+        if e.module == "pyray":
+            return f"__mer_pyray_{_ident(e.name)}({args})"
+        raise TypeError(f"unsupported host call {e.module}.{e.name}")
 
     def binary(self, e: ir.BinaryExpr) -> str:
         op = e.op
