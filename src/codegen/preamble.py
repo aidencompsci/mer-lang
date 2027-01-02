@@ -17,6 +17,7 @@ OPERATOR_TABLE: Final[Mapping[str, str]] = {
     "<=": "<=",
     ">": ">",
     ">=": ">=",
+    "is": "is",
     "and": "and",
     "or": "or",
     # compound assignments

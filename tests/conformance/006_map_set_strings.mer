@@ -1,0 +1,81 @@
+fn main() {
+    let m = map{a: 1, b: 2}
+    print(m.len())
+    print(m.get("a"))
+    print(m.get("z"))
+    print(m.has("b"))
+    m.set("c", 3)
+    print(m.len())
+    print(m.delete("a"))
+    print(m.delete("a"))
+    print(m.has("a"))
+    let ks = m.keys()
+    ks.sort()
+    print(ks)
+    print(m.get("b"))
+    print(m.get("c"))
+    let total = 0
+    for m let k, v {
+        total += v
+    }
+    print(total)
+    m.clear()
+    print(m.len())
+    let s = set{3, 1, 3, 2}
+    print(s.len())
+    print(s.has(1))
+    s.add(4)
+    print(s.len())
+    print(s.remove(9))
+    print(s.remove(1))
+    print(s.has(1))
+    let u = s.union(set{4, 5})
+    print(u.len())
+    print(u.has(5))
+    let inter = s.intersection(set{2, 3, 9})
+    print(inter.len())
+    print(inter.has(2))
+    print(inter.has(3))
+    print(inter.has(9))
+    let diff = s.difference(set{2})
+    print(diff.len())
+    print(diff.has(2))
+    print(diff.has(3))
+    let counted = 0
+    for s let x {
+        counted += 1
+    }
+    print(counted)
+    s.clear()
+    print(s.len())
+    let str = "hé😀llo"
+    print(str.len())
+    print(str.contains("😀"))
+    print(str.starts_with("hé"))
+    print(str.ends_with("llo"))
+    print(str.index_of("😀"))
+    print(str.index_of("z"))
+    print(str.split("😀"))
+    print(str.replace("😀", "X"))
+    print("  hi  ".trim())
+    print(str.upper())
+    print("HÉ😀".lower())
+    print("ab".repeat(3))
+    print(str.chars())
+    let chars = 0
+    for str let c {
+        chars += 1
+    }
+    print(chars)
+    let joined = ""
+    for str let c {
+        joined = joined + c
+    }
+    print(joined)
+    let ss = list[3, 1, 2]
+    let total2 = 0
+    for ss let x {
+        total2 += x
+    }
+    print(total2)
+}

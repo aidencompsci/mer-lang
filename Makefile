@@ -29,6 +29,15 @@ test-lsp:
 test-run:
 	PYTHONPATH=. uv run tests/compile_all_examples.py run
 
+target:
+	PYTHONPATH=. uv run src/cli_targets.py $(filter-out $@,$(MAKECMDGOALS))
+
+target-run:
+	PYTHONPATH=. uv run src/cli_targets.py $(filter-out $@,$(MAKECMDGOALS)) run
+
+test-targets:
+	PYTHONPATH=. uv run tests/conformance_all.py
+
 test-golden:
 	PYTHONPATH=. uv run tests/compile_all_examples.py golden
 

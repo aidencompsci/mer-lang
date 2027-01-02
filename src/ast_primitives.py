@@ -26,11 +26,11 @@ restricted_ident_set = [
     "list",
     "set",
     "map",
+    "is",
 ]
 
 restricted_idents: str = "|".join(restricted_ident_set)
 restricted_fcall_set = [
-    "as",
     "let",
     "use",
     "fn",

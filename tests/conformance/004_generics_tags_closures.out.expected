@@ -1,0 +1,26 @@
+5
+hi
+42
+Box(value=42)
+1
+two
+Pair(first=1, second='two')
+20
+11
+3
+11
+12
+13
+Ok(_0=1)
+Err(_0='oops')
+True
+False
+three
+nine
+None
+5
+5
+9000000000
+9000000001
+410065408
+NaN

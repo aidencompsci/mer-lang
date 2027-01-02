@@ -1461,7 +1461,7 @@ class InfixOperatorExpression(at, EmitsCode):
     # should have an 'ident expression'
     # same for variable assignment, a.b.c() + 10 + a, but disallow arbitrary expressions? or do I allow?
     left_hand: Expression
-    operator: Literals["+,-,*,/,//,%,%%,==,!=,<,<=,>,>=", ","]
+    operator: Literals["+,-,*,/,//,%,%%,==,!=,<,<=,>,>=,is", ","]
     right_hand: Expression
 
     def emit_code(self, ctx: EmitContext) -> str:

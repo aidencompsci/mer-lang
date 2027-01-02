@@ -1,0 +1,82 @@
+type Point {
+    x: int,
+    y: int,
+}
+
+type User {
+    age: int,
+    name: string,
+}
+
+fn bump(self: Point): {
+    self.x += 1
+    self.y += 2
+}
+
+fn get_age(self: User): self.age
+
+fn bump_by_value(p: Point) Point {
+    p.x = p.x + 1
+    p
+}
+
+fn parse_pos(x: int) int?string {
+    if x > 0 {
+        x
+    } else {
+        err("not positive")
+    }
+}
+
+fn parse_double(x: int) int?string {
+    parse_pos(x)?as(int) * 2
+}
+
+fn main() {
+    let p = Point{x: 1, y: 2}
+    let q = p
+    q.x = 10
+    print(p.x)
+    print(q.x)
+    print(p == Point{x: 1, y: 2})
+    print(q == p)
+    let r = bump_by_value(p)
+    print(p.x)
+    print(r.x)
+    let s = Point{x: 4, y: 5}
+    s.bump()
+    print(s.x)
+    print(s.y)
+    let xs = list[1, 2]
+    let ys = xs
+    ys.push(3)
+    print(xs)
+    print(xs is ys)
+    print(xs == ys)
+    print(list[1, 2] is list[1, 2])
+    let u = User{age: 10, name: "ann"}
+    print(u.get_age())
+    print(u)
+    print(parse_pos(3))
+    print(parse_pos(0))
+    print(parse_double(5))
+    print(parse_double(0))
+    print(0 == false)
+    print(1 == true)
+    print("" == false)
+    print(list[] == false)
+    print(map{} == false)
+    print(set{} == false)
+    print(None == false)
+    print(0.0 == false)
+    let nan = 0.0 / 0.0
+    print(nan == nan)
+
+
+    let a, b = pair()
+    print(a)
+    print(b)
+    print(list[1,2,3])
+}
+
+fn pair() list[int]: list[7, 8]

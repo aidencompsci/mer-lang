@@ -1,0 +1,30 @@
+1
+10
+True
+False
+1
+2
+5
+7
+[1, 2, 3]
+True
+True
+False
+10
+User(age=10, name='ann')
+3
+err('not positive')
+10
+err('not positive')
+False
+False
+False
+False
+False
+False
+False
+False
+False
+7
+8
+[1, 2, 3]

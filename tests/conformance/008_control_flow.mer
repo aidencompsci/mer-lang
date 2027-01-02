@@ -1,0 +1,73 @@
+fn classify(n: int) string {
+    if n < 0 {
+        "neg"
+    } else if n == 0 {
+        "zero"
+    } else {
+        "pos"
+    }
+}
+
+fn main() {
+    print(classify(0 - 3))
+    print(classify(0))
+    print(classify(9))
+
+    let i = 0
+    let sum = 0
+    for i < 5 {
+        i += 1
+        if i == 2 {
+            continue
+        }
+        if i == 4 {
+            break
+        }
+        sum += i
+    }
+    print(sum)
+
+    let kept = for list[1, 2, 3, 4, 5] let x {
+        if x == 2 {
+            continue
+        }
+        if x == 5 {
+            break
+        }
+        x
+    }
+    print(kept)
+
+    let ticks = 0
+    let running = true
+    for running {
+        ticks += 1
+        if ticks == 3 {
+            running = false
+        }
+    }
+    print(ticks)
+
+    print(not false)
+    print(true and false)
+    print(false or true)
+
+    let a = match 2 {
+        case 1 "one"
+        case 2 "two"
+        case _ "other"
+    }
+    print(a)
+    let b = match 85 {
+        case 90, 100 "a"
+        case 80, 85 "b"
+        case _ "f"
+    }
+    print(b)
+    let c = match "hi" {
+        case "bye" 0
+        case "hi" 1
+        case _ 2
+    }
+    print(c)
+}

@@ -1,9 +1,11 @@
 # Targets and cross-target semantics
 
-Status: **decided, not implemented** (2027-01-01). The current backend is
-still Python (see [the codegen plan](plans/codegen.md)). This document records
-the decisions for the future JavaScript and Go backends, and the language
-semantics that keep mer portable across them.
+Status: **first pass implemented** (2027-01-01, branch
+`feature/multiplatform-targets`). The legacy Python backend in `src/codegen`
+is still untouched; the JS and Go targets live in `src/ir` + `src/backends`
+with the entry points in `src/targets.py` and `src/cli_targets.py`. This
+document remains the source of truth for the decisions and the language
+semantics that keep mer portable across targets.
 
 ## Targets
 
@@ -27,6 +29,9 @@ Fyne for desktop UI (heavier than Gio).
 - Two backends only: JS and Go. Both are GC'd, both are easy to emit.
 - Lower the AST to a typed, desugared IR; each backend walks the IR. Emission
   moves off the AST nodes (the escape hatch in the codegen plan).
+  Implemented in `src/ir` (`types.py`, `nodes.py`, `lower.py`) with backends in
+  `src/backends/js.py` (+ `js_runtime.js`) and `src/backends/go.py` (+
+  `go_runtime.txt`).
 - **Monomorphize generics in the IR.** Go's generics are constrained, JS
   erases anyway, and games can't afford boxing in hot loops.
 - A portable stdlib: one API, per-target implementations. Implement the
@@ -189,9 +194,35 @@ colored; `spawn`/`go` and channels manage concurrency.
   string-index caching; map ordering (unspecified now; making it ordered
   later is backward-compatible).
 
-## Conformance harness (TODO)
+## Conformance harness
 
-Build "same `.mer` program → diff stdout on Node and Go" as the first
-implementation step once backend work starts. Include astral-plane string
-cases; run the Go side under `-race` for concurrency cases. Pick Node or Bun
-for the JS runtime.
+Implemented in `tests/conformance_all.py`, with programs and golden stdout in
+`tests/conformance/*.mer` / `*.out.expected`. Each program is lowered once,
+emitted for JS and Go, run under Node and `go run`, and both outputs must
+match the expected file and each other (`make test-targets`). The suite
+includes astral-plane string cases (`"😀"`) and numeric/cast edge cases. Go
+runs under `-race` when a program contains a `# go-race` comment or the
+filename contains `concurrency` (for the future concurrency cases). Node is
+the chosen JS runtime.
+
+Compiler commands: `make target <file> <js|go>` prints emitted code;
+`make target-run <file> <js|go>` runs it.
+
+## First-pass implementation notes and remaining gaps
+
+- Monomorphized generic functions/structs/tags, struct value-copy semantics,
+  structural equality/`is`, maybe/error propagation with postfix `?`, truthiness,
+  strings as Unicode code points, and the portable list/map/set/string method
+  surface are implemented on both targets.
+- Go maybe/error values are currently boxed (`__merMaybe[T]` /
+  `__merMaybeE[T,E]`) everywhere; the direct-return `(T, bool)` / `(T, *E)`
+  optimization from the codegen decision is still to do.
+- Go map/set runtime uses linear insertion-ordered tables rather than native
+  maps; map/set iteration order remains unspecified, so this is an internal
+  implementation detail for now.
+- Tags are represented by a runtime `__merTag` value on Go rather than
+  per-tag monomorphized structs.
+- Not implemented yet: concurrency/`chan` syntax and JS scheduler transform,
+  mer packages/platform lists, FFI bindings, Gio/raylib host bindings,
+  standalone postfix `?` not attached to a chain, and indexing/slicing syntax
+  (portable methods such as `.slice`/`.get` work).

@@ -1,0 +1,36 @@
+fn find_double(x: int) int? {
+    if x > 0 {
+        x * 2
+    } else {
+        None
+    }
+}
+
+fn show(x: int) {
+    let v = find_double(x)
+    match v {
+        case None print("none")
+        case n print(n)
+    }
+}
+
+fn show_prop(x: int) int? {
+    let y = find_double(x)?as(int)
+    y + 1
+}
+
+fn main() {
+    print(find_double(4))
+    print(find_double(0))
+    show(4)
+    show(0)
+    print(show_prop(3))
+    print(show_prop(0 - 1))
+    print(3.7.as(int))
+    let neg = 0.0 - 3.7
+    print(neg.as(int))
+    print(7.as(float))
+    print(300.as(i8))
+    print(65.as(string))
+    print("42".as(int))
+}

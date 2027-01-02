@@ -1,0 +1,84 @@
+fn take_i8(x: i8) i8: x
+fn take_u8(x: u8) u8: x
+fn take_i16(x: i16) i16: x
+fn take_u16(x: u16) u16: x
+fn take_u32(x: u32) u32: x
+fn take_i64(x: i64) i64: x
+fn take_u64(x: u64) u64: x
+fn take_f32(x: f32) f32: x
+
+fn main() {
+    print(127 + 1)
+    print(2147483647 + 1)
+    let neg = 0 - 7
+    print(neg)
+    print(neg / 2)
+    print(neg // 2)
+    print(neg % 2)
+    print(neg %% 2)
+    print(7 // 0)
+    print(7 %% 0)
+    print(7 % 0)
+    print(7.0 / 0.0)
+    print(0.0 / 0.0)
+    print(0.0 - 7.0)
+    print((0.0 - 7.0) // 2.0)
+    print((0.0 - 7.0) % 2.0)
+    print((0.0 - 7.0) %% 2.0)
+    print(7.0 % 0.0)
+    print(7.5 %% 2.0)
+    print(3 + 2.5)
+    print(3 + (5.as(f32)))
+    print(5.as(f32) + 2.5)
+    print(1.as(i64) + 2)
+    print(1.as(u64) + 2)
+    print(1.as(i64) + 2.5)
+    print(200.as(i8))
+    let m200 = 0 - 200
+    print(m200.as(i8))
+    print(300.as(u8))
+    let m1 = 0 - 1
+    print(m1.as(u8))
+    print(40000.as(i16))
+    let m40000 = 0 - 40000
+    print(m40000.as(i16))
+    print(70000.as(u16))
+    print(m1.as(u32))
+    print(take_i64(9000000000))
+    print(take_u64(18446744073709551615))
+    print(take_i64(9223372036854775807) + 1)
+    let m2 = 0 - 2
+    print(m2.as(u64))
+    print(take_f32(1.1))
+    print(1.1.as(f32) + 2.2.as(f32))
+    print(1.1.as(f32) + 2.2)
+    print(1000000.0)
+    print(0.000001)
+    print(0.1 + 0.2)
+    print(2.5.as(int))
+    let negf = 0.0 - 2.5
+    print(negf.as(int))
+    let nan = 0.0 / 0.0
+    print(nan.as(int))
+    let inf = 1.0 / 0.0
+    print(inf.as(int))
+    let ninf = (0.0 - 1.0) / 0.0
+    print(ninf.as(int))
+    print(65.as(string))
+    print(3.5.as(string))
+    print(true.as(string))
+    print(false.as(string))
+    print("123".as(int))
+    print("2.5".as(float))
+    print("abc".as(int))
+    print(1.as(bool))
+    print(0.as(bool))
+    print("".as(bool))
+    print("x".as(bool))
+    print(list[].as(bool))
+    print(list[0].as(bool))
+    print(1.5.as(f32))
+    print(1.as(f32).as(float))
+    print(2147483647.as(i64) + 1)
+    print(take_i64(2147483647) * 2)
+}

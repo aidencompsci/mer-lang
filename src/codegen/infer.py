@@ -104,7 +104,7 @@ from src.codegen.types import (
     join,
 )
 
-COMPARISON_OPS = {"==", "!=", "<", "<=", ">", ">="}
+COMPARISON_OPS = {"==", "!=", "<", "<=", ">", ">=", "is"}
 TYPE_KINDS = (SymbolKind.TYPE, SymbolKind.TYPE_TAG, SymbolKind.TYPE_ALIAS)
 
 _PYTHON_PRIMITIVES = {

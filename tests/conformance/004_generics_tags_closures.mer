@@ -1,0 +1,80 @@
+type Box[T] {
+    value: T,
+}
+
+type Pair[T, U] {
+    first: T,
+    second: U,
+}
+
+type Result[T, E] tag {
+    Ok{T},
+    Err{E},
+}
+
+fn identity[T](x: T) T: x
+
+fn to_i64(x: i64) i64: x
+
+fn first_of[T](xs: list[T]) T? {
+    xs.pop()
+}
+
+fn add_defaults(a: int, b: int = 10) int: a + b
+
+fn make_counter(start: int) fn() int {
+    let count = start
+    fn: {
+        count += 1
+        count
+    }
+}
+
+fn main() {
+    print(identity(5))
+    print(identity("hi"))
+    let b = Box{value: 42}
+    print(b.value)
+    print(b)
+    let p = Pair{first: 1, second: "two"}
+    print(p.first)
+    print(p.second)
+    print(p)
+    let xs = list[10, 20]
+    print(first_of(xs))
+    print(add_defaults(1))
+    print(add_defaults(1, 2))
+    let counter = make_counter(10)
+    print(counter())
+    print(counter())
+    print(counter())
+    let ok = Ok{1}
+    print(ok)
+    let bad = Err{"oops"}
+    print(bad)
+    print(ok == Ok{1})
+    print(ok == bad)
+    match 3 {
+        case 1 print("one")
+        case 3 print("three")
+        case _ print("other")
+    }
+    let n = match 9 {
+        case 1 "one"
+        case 9 "nine"
+    }
+    print(n)
+    let cond = match 7 {
+        case 1 "one"
+        case 2 "two"
+    }
+    print(cond)
+    print(5.as(i64))
+    print(5.as(u64))
+    let big = to_i64(9000000000)
+    print(big)
+    print(big + 1.as(i64))
+    let small = big.as(i32)
+    print(small)
+    print(0.as(f64) / 0.as(f64))
+}
